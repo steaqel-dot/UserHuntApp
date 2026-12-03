@@ -1,14 +1,29 @@
-import { useState } from 'react';
-import { useT, type TKey } from '../i18n';
-import { normalizeUsername, usernameIssue } from '../lib/format';
-import { Button } from './ui';
+import { useState } from "react";
+import { useT, type TKey } from "../i18n";
+import { normalizeUsername, usernameIssue } from "../lib/format";
+import { IArrowRight } from "./Icons";
 
-export function UsernameCheckForm({ onSubmit, pending, autoFocus }: { onSubmit: (u: string) => void; pending: boolean; autoFocus?: boolean }) {
+export function UsernameCheckForm({
+  onSubmit,
+  pending,
+  autoFocus,
+}: {
+  onSubmit: (u: string) => void;
+  pending: boolean;
+  autoFocus?: boolean;
+}) {
   const { t } = useT();
-  const [raw, setRaw] = useState('');
+  const [raw, setRaw] = useState("");
   const u = normalizeUsername(raw);
   const issue = u ? usernameIssue(u) : null;
-  const showIssue = u.length > 0 && issue && !(issue === 'short' && u.length < 4 && document.activeElement?.tagName === 'INPUT');
+  const showIssue =
+    u.length > 0 &&
+    issue &&
+    !(
+      issue === "short" &&
+      u.length < 4 &&
+      document.activeElement?.tagName === "INPUT"
+    );
 
   return (
     <form
@@ -16,28 +31,37 @@ export function UsernameCheckForm({ onSubmit, pending, autoFocus }: { onSubmit: 
         e.preventDefault();
         if (u && !issue) onSubmit(u);
       }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
     >
-      <div className="input-row">
-        <div className="input-at">
-          <input
-            className={`input ${showIssue ? 'invalid' : ''}`}
-            value={raw}
-            onChange={(e) => setRaw(e.target.value)}
-            placeholder={t('home.quickPlaceholder')}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            autoFocus={autoFocus}
-            enterKeyHint="search"
-            maxLength={40}
-          />
-        </div>
-        <Button type="submit" loading={pending} disabled={!u || !!issue}>
-          {t('home.check')}
-        </Button>
+      <div className={`searchbar ${showIssue ? "invalid" : ""}`}>
+        <span className="at">@</span>
+        <input
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          placeholder={t("home.quickPlaceholder")}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoFocus={autoFocus}
+          enterKeyHint="search"
+          maxLength={40}
+          aria-label={t("home.quickCheck")}
+        />
+        <button
+          type="submit"
+          className="go"
+          disabled={!u || !!issue || pending}
+          aria-label={t("home.check")}
+        >
+          {pending ? <span className="spinner" /> : <IArrowRight size={20} />}
+        </button>
       </div>
-      {showIssue ? <div className="hint error">{t(`search.invalid.${issue}` as TKey)}</div> : <div className="hint">{t('home.cost')}</div>}
+      {showIssue ? (
+        <div className="hint error searchbar-hint">
+          {t(`search.invalid.${issue}` as TKey)}
+        </div>
+      ) : (
+        <div className="hint searchbar-hint">{t("home.cost")}</div>
+      )}
     </form>
   );
 }

@@ -56,6 +56,7 @@ export const ru = {
   'home.generatorHint': 'Красивые комбинации',
   'home.monitor': 'Мониторинг',
   'home.monitorHint': 'Следим каждые 5 минут',
+  'home.historyShort': 'История',
   'home.buy': 'Купить запросы',
   'home.buyHint': 'Оплата Telegram Stars',
   'home.recent': 'Последние поиски',

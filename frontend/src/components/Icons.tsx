@@ -32,6 +32,7 @@ export const IBell = mk(<><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7" />
 export const IShare = mk(<><path d="M12 15V3" /><path d="m7 8 5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></>);
 export const IRefresh = mk(<><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>);
 export const IChevron = mk(<path d="m9 6 6 6-6 6" />);
+export const IArrowRight = mk(<path d="M5 12h14M13 6l6 6-6 6" />);
 export const IPlus = mk(<path d="M12 5v14M5 12h14" />);
 export const IX = mk(<path d="M6 6l12 12M18 6 6 18" />);
 export const ISpark = mk(<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />);

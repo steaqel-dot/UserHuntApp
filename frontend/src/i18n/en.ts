@@ -58,6 +58,7 @@ export const en: Dict = {
   'home.generatorHint': 'Beautiful combinations',
   'home.monitor': 'Monitoring',
   'home.monitorHint': 'Checked every 5 minutes',
+  'home.historyShort': 'History',
   'home.buy': 'Buy requests',
   'home.buyHint': 'Pay with Telegram Stars',
   'home.recent': 'Recent searches',
