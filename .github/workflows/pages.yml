@@ -1,7 +1,7 @@
 # Builds the Mini App (frontend/) and publishes it to GitHub Pages.
 # Settings -> Pages -> Source: "GitHub Actions".
 # Settings -> Secrets and variables -> Actions -> Variables:
-#   API_BASE_URL  = https://<your-service>.onrender.com   (required)
+#   API_BASE_URL  = https://<your-service>.onrender.com   (optional; defaults to the production backend)
 #   BOT_USERNAME  = UserHuntApp                           (optional, without @)
 name: Deploy Mini App to GitHub Pages
 
@@ -30,16 +30,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Check configuration
-        run: |
-          if [ -z "${{ vars.API_BASE_URL }}" ]; then
-            echo "::error::Set the repository variable API_BASE_URL (Settings -> Secrets and variables -> Actions -> Variables)"
-            exit 1
-          fi
       - name: Build
         working-directory: frontend
         env:
-          VITE_API_BASE: ${{ vars.API_BASE_URL }}
+          VITE_API_BASE: ${{ vars.API_BASE_URL || 'https://userhuntapp.onrender.com' }}
           VITE_BOT_USERNAME: ${{ vars.BOT_USERNAME }}
         run: |
           npm ci
