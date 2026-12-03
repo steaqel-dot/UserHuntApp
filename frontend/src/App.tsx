@@ -6,7 +6,7 @@ import { IAlert, IShield } from './components/Icons';
 import { TabBar } from './components/TabBar';
 import { ErrorState, Loading } from './components/ui';
 import { useT } from './i18n';
-import { BOT_USERNAME, insideTelegram, tg } from './lib/telegram';
+import { BOT_USERNAME, insideTelegram, setAppLinks, tg } from './lib/telegram';
 import Home from './pages/Home';
 import Search from './pages/Search';
 import SearchJob from './pages/SearchJob';
@@ -60,6 +60,7 @@ function Shell() {
   useEffect(() => {
     if (me.data?.language) setLang(me.data.language);
   }, [me.data?.language, setLang]);
+  if (me.data) setAppLinks(me.data.bot_username, me.data.mini_app_short_name);
 
   if (!insideTelegram) {
     return (

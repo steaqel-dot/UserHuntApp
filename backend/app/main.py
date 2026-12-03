@@ -94,3 +94,8 @@ async def healthz():
 _media = get_settings().media_dir
 os.makedirs(_media, exist_ok=True)
 app.mount('/media', StaticFiles(directory=_media), name='media')
+
+# Single-service hosting (Render): the API also serves the built Mini App. Must be mounted last.
+_dist = get_settings().frontend_dist
+if _dist and os.path.isdir(_dist):
+    app.mount('/', StaticFiles(directory=_dist, html=True), name='web')

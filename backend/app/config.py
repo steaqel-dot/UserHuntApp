@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Annotated
 
@@ -15,7 +16,8 @@ class Settings(BaseSettings):
     bot_username: str = 'UserHuntApp'
     mini_app_short_name: str = ''  # t.me/<bot>/<short_name>; empty = main Mini App (t.me/<bot>?startapp=)
     webhook_secret: str = Field(..., min_length=16, description='Secret for X-Telegram-Bot-Api-Secret-Token')
-    public_url: str = Field(..., description='HTTPS origin where the Mini App is served, e.g. https://userhunt.example.com')
+    # HTTPS origin where the Mini App is served. On Render it defaults to RENDER_EXTERNAL_URL.
+    public_url: str = ''
     admin_ids: Annotated[list[int], NoDecode] = []
     init_data_max_age: int = 24 * 3600
 
@@ -27,6 +29,7 @@ class Settings(BaseSettings):
     # --- storage ---
     database_url: str = 'postgresql+asyncpg://userhunt:userhunt@localhost:5432/userhunt'
     redis_url: str = 'redis://localhost:6379/0'
+    frontend_dist: str = ''  # built Mini App (frontend/dist) served by the API itself, e.g. on Render
     media_dir: str = '/var/lib/userhunt/media'
 
     # --- checker tuning (see docs/ARCHITECTURE.md §3) ---
@@ -48,9 +51,21 @@ class Settings(BaseSettings):
             return [v]
         return v
 
+    @field_validator('database_url', mode='after')
+    @classmethod
+    def _asyncpg_url(cls, v: str) -> str:
+        # Render/Heroku-style URLs (postgres://, postgresql://) -> SQLAlchemy asyncpg driver
+        for prefix in ('postgres://', 'postgresql://'):
+            if v.startswith(prefix):
+                return 'postgresql+asyncpg://' + v[len(prefix):]
+        return v
+
     @property
     def public_origin(self) -> str:
-        return self.public_url.rstrip('/')
+        url = self.public_url or os.environ.get('RENDER_EXTERNAL_URL', '')
+        if not url:
+            raise RuntimeError('PUBLIC_URL is not set')
+        return url.rstrip('/')
 
     def mini_app_link(self, start_param: str | None = None) -> str:
         base = f'https://t.me/{self.bot_username}'

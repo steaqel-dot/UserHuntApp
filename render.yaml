@@ -1,0 +1,66 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> select this repository.
+# Creates: web service (API + Mini App), background worker (checker), PostgreSQL, Key Value (Redis).
+# You will be asked for the values marked `sync: false`.
+services:
+  - type: web
+    name: userhunt
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter          # must not sleep: Telegram webhooks and payments need an always-on service
+    region: frankfurt
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: BOT_USERNAME
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: TG_API_ID
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      - key: MINI_APP_SHORT_NAME
+        value: ""
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: SESSION_ENCRYPTION_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase: { name: userhunt-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: userhunt-redis, property: connectionString }
+
+  - type: worker
+    name: userhunt-checker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m app.workers.checker
+    plan: starter
+    region: frankfurt
+    envVars:
+      - { key: BOT_TOKEN, fromService: { type: web, name: userhunt, envVarKey: BOT_TOKEN } }
+      - { key: BOT_USERNAME, fromService: { type: web, name: userhunt, envVarKey: BOT_USERNAME } }
+      - { key: MINI_APP_SHORT_NAME, fromService: { type: web, name: userhunt, envVarKey: MINI_APP_SHORT_NAME } }
+      - { key: TG_API_ID, fromService: { type: web, name: userhunt, envVarKey: TG_API_ID } }
+      - { key: TG_API_HASH, fromService: { type: web, name: userhunt, envVarKey: TG_API_HASH } }
+      - { key: WEBHOOK_SECRET, fromService: { type: web, name: userhunt, envVarKey: WEBHOOK_SECRET } }
+      - { key: SESSION_ENCRYPTION_KEY, fromService: { type: web, name: userhunt, envVarKey: SESSION_ENCRYPTION_KEY } }
+      - key: DATABASE_URL
+        fromDatabase: { name: userhunt-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: userhunt-redis, property: connectionString }
+
+  - type: keyvalue
+    name: userhunt-redis
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: noeviction
+    ipAllowList: []        # internal network only
+
+databases:
+  - name: userhunt-db
+    plan: basic-256mb      # the free plan is deleted after 30 days — do not use it for real data
+    region: frankfurt
+    databaseName: userhunt
+    user: userhunt

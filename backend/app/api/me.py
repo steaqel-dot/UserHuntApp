@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.common import page, page_params
 from app.auth.deps import active_user, current_user
 from app.db.models import Favorite, Ledger, LedgerReason, Monitor, Order, OrderStatus, User
+from app.config import get_settings
 from app.db.session import get_db
 from app.errors import AppError
 from app.services import notifier, settings_store
@@ -35,6 +36,8 @@ async def me_dict(db: AsyncSession, u: User) -> dict:
         'is_blocked': u.is_blocked,
         'can_notify': u.can_notify,
         'created_at': u.created_at,
+        'bot_username': get_settings().bot_username,
+        'mini_app_short_name': get_settings().mini_app_short_name,
     }
 
 

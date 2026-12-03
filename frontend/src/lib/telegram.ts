@@ -114,8 +114,14 @@ export function confirmDialog(msg: string): Promise<boolean> {
   });
 }
 
-export const BOT_USERNAME = (import.meta.env.VITE_BOT_USERNAME as string | undefined) || 'UserHuntApp';
-const APP_SHORT = (import.meta.env.VITE_APP_SHORT_NAME as string | undefined) || '';
+export let BOT_USERNAME = (import.meta.env.VITE_BOT_USERNAME as string | undefined) || 'UserHuntApp';
+let APP_SHORT = (import.meta.env.VITE_APP_SHORT_NAME as string | undefined) || '';
+
+/** The server is the source of truth for the bot username (set from /api/me). */
+export function setAppLinks(bot: string, short: string) {
+  if (bot) BOT_USERNAME = bot;
+  APP_SHORT = short;
+}
 
 export function miniAppLink(startParam?: string) {
   const base = `https://t.me/${BOT_USERNAME}${APP_SHORT ? '/' + APP_SHORT : ''}`;

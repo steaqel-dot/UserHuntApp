@@ -26,6 +26,8 @@ export interface Me {
   is_blocked: boolean;
   can_notify: boolean;
   created_at: string;
+  bot_username: string;
+  mini_app_short_name: string;
 }
 
 export interface FragmentInfo {

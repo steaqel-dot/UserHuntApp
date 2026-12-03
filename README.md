@@ -39,7 +39,33 @@ Telegram Mini App для поиска, генерации и мониторин�
 
 ---
 
-## Запуск на сервере — по шагам
+## Вариант А: Render (проще, без своего сервера и домена)
+
+Render даёт HTTPS-адрес `https://<имя>.onrender.com`, домен покупать не нужно.
+Файл [`render.yaml`](render.yaml) создаёт всё сразу:
+
+| Сервис | Что делает | План |
+|---|---|---|
+| `userhunt` (web) | API, webhook бота, оплата и сам Mini App | Starter (не засыпает) |
+| `userhunt-checker` (worker) | проверки username, поиск, мониторинг | Starter |
+| `userhunt-db` | PostgreSQL | Basic 256 MB |
+| `userhunt-redis` | очередь задач (Key Value) | Free |
+
+Бесплатный план для web не подходит: сервис засыпает, и Telegram не дождётся ответа на оплату.
+Бесплатная база удаляется через 30 дней.
+
+1. Бот в @BotFather и api_id/api_hash — как в шагах 1 и «Что понадобится» ниже.
+2. Render → **New → Blueprint** → подключите GitHub-репозиторий → выберите ветку с этим кодом → **Apply**.
+3. Введите `BOT_TOKEN`, `BOT_USERNAME` (без @), `ADMIN_IDS` (ваш Telegram ID), `TG_API_ID`, `TG_API_HASH`.
+   `WEBHOOK_SECRET` и `SESSION_ENCRYPTION_KEY` Render сгенерирует сам.
+4. После деплоя скопируйте адрес сервиса `userhunt` (`https://userhunt-xxxx.onrender.com`) и укажите его
+   в @BotFather как URL Mini App. Webhook и кнопка меню регистрируются автоматически.
+5. Служебные аккаунты: сервис `userhunt-checker` → вкладка **Shell** →
+   `python -m app.cli add-session`, затем `python -m app.cli selftest`.
+
+---
+
+## Вариант Б: свой сервер (VPS) — по шагам
 
 ### 1. Бот в @BotFather
 
