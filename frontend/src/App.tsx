@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { HashRouter, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from './api/client';
 import { useMe } from './api/hooks';
 import { IAlert, IShield } from './components/Icons';
@@ -131,11 +131,14 @@ function Shell() {
   );
 }
 
+// The offline demo may open inside a sandboxed preview (about:srcdoc), where hash URLs cannot be built.
+const Router = import.meta.env.MODE === 'demo' ? MemoryRouter : HashRouter;
+
 export default function App() {
   return (
-    <HashRouter>
+    <Router>
       <Shell />
-    </HashRouter>
+    </Router>
   );
 }
 
