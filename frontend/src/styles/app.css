@@ -449,3 +449,9 @@ textarea.input { height: auto; min-height: 96px; padding: 13px 15px; resize: ver
 .steps { display: flex; gap: 6px; }
 .steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); transition: background 0.3s var(--ease); }
 .steps span.on { background: var(--accent); }
+
+/* while a sheet is open nothing behind it moves: no page scroll, no drifting backdrop */
+html:has(.overlay), html:has(.overlay) body { overflow: hidden; overscroll-behavior: none; }
+html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:has(.overlay) .brand-mark { animation-play-state: paused; }
+.sheet { touch-action: pan-y; overscroll-behavior: contain; }
+.sheet input, .sheet textarea { touch-action: manipulation; -webkit-user-select: text; user-select: text; }

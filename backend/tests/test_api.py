@@ -416,6 +416,8 @@ async def test_admin_adds_checker_account(http, monkeypatch):
             return Me()
 
     monkeypatch.setattr(session_login, '_client', lambda session='': FakeClient(session))
+    assert session_login._norm_phone('8 (999) 123-45-67') == '+79991234567'
+    assert session_login._norm_phone('+44 7911 123456') == '+447911123456'
 
     assert (await http.post('/api/admin/sessions/login', json={'phone': '+7 999 123-45-67'}, headers=auth(8201))).status_code == 403
     r = await http.post('/api/admin/sessions/login', json={'phone': '+7 999 123-45-67'}, headers=auth(ADMIN))

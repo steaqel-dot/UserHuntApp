@@ -35,6 +35,8 @@ def mask(phone: str) -> str:
 
 def _norm_phone(raw: str) -> str:
     digits = re.sub(r'\D', '', raw)
+    if len(digits) == 11 and digits[0] == '8' and not raw.strip().startswith('+'):
+        digits = '7' + digits[1:]  # Russian/Kazakh numbers are often copied as 8 999 ...
     if not 7 <= len(digits) <= 15:
         raise AppError('PHONE_INVALID', 'Phone number looks wrong', status=422)
     return '+' + digits

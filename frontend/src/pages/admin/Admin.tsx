@@ -626,7 +626,6 @@ function AddSession({ open, onClose }: { open: boolean; onClose: () => void }) {
         <input
           key={step}
           className="input"
-          autoFocus
           type={step === 'password' ? 'password' : 'tel'}
           inputMode={step === 'password' ? undefined : step === 'code' ? 'numeric' : 'tel'}
           autoComplete={step === 'code' ? 'one-time-code' : 'off'}

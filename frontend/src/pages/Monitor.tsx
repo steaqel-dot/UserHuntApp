@@ -148,7 +148,6 @@ export default function Monitor() {
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          autoFocus
         />
         <div className="hint">{t('monitor.addHint')}</div>
         {good.length > free && <Notice kind="warn">{t('monitor.noSlots')}</Notice>}
