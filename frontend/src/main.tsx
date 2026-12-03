@@ -6,9 +6,11 @@ import { ApiError } from './api/client';
 import { ToastProvider } from './components/ui';
 import { I18nProvider } from './i18n';
 import { initTelegram } from './lib/telegram';
+import { watchForUpdates } from './lib/updates';
 import './styles/app.css';
 
 initTelegram();
+watchForUpdates();
 
 const queryClient = new QueryClient({
   defaultOptions: {
