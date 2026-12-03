@@ -1,3 +1,4 @@
+import { useCheckPrice } from '../lib/usePurchase';
 import { useState } from 'react';
 import { useT, type TKey } from '../i18n';
 import { normalizeUsername, usernameIssue } from '../lib/format';
@@ -5,6 +6,7 @@ import { IArrowRight } from './Icons';
 
 export function UsernameCheckForm({ onSubmit, pending, autoFocus }: { onSubmit: (u: string) => void; pending: boolean; autoFocus?: boolean }) {
   const { t } = useT();
+  const price = useCheckPrice();
   const [raw, setRaw] = useState('');
   const u = normalizeUsername(raw);
   const issue = u ? usernameIssue(u) : null;
@@ -38,7 +40,7 @@ export function UsernameCheckForm({ onSubmit, pending, autoFocus }: { onSubmit: 
       {showIssue ? (
         <div className="hint error searchbar-hint">{t(`search.invalid.${issue}` as TKey)}</div>
       ) : (
-        <div className="hint searchbar-hint">{t('home.cost')}</div>
+        <div className="hint searchbar-hint">{t('home.cost', { p: price })}</div>
       )}
     </form>
   );

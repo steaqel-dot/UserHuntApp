@@ -31,16 +31,16 @@ async def test_auth_required_and_invalid(http):
 
 async def test_signup_bonus_and_referral(http, fake_bot):
     ref = await me(http, 2001)
-    assert ref['balance'] == 3
+    assert ref['balance'] == 30  # signup bonus, stars
     await me(http, 2002)  # second call must not grant the bonus again
     friend = (await http.get('/api/me', headers=auth(2003, start_param=f'ref_{ref["referral_code"]}'))).json()
-    assert friend['balance'] == 3
-    assert (await me(http, 2001))['balance'] == 6  # +3 for the invited user
+    assert friend['balance'] == 30
+    assert (await me(http, 2001))['balance'] == 40  # +10 for the invited user
     # same friend opening again with the link does not pay twice
     await http.get('/api/me', headers=auth(2003, start_param=f'ref_{ref["referral_code"]}'))
-    assert (await me(http, 2001))['balance'] == 6
+    assert (await me(http, 2001))['balance'] == 40
     r = (await http.get('/api/referrals', headers=auth(2001))).json()
-    assert r['invited'] == 1 and r['earned'] == 3
+    assert r['invited'] == 1 and r['earned'] == 10
 
 
 async def test_manual_check_charges_once_and_refunds_on_failure(http, checker_env):
@@ -52,15 +52,15 @@ async def test_manual_check_charges_once_and_refunds_on_failure(http, checker_en
     r = await http.post('/api/check', json={'username': '@Kavorix'}, headers=h)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body['card']['status'] == 'free' and body['charged'] and body['balance'] == 2
+    assert body['card']['status'] == 'free' and body['charged'] and body['balance'] == 27
     # replay with the same Idempotency-Key: same result, no second charge
     r2 = await http.post('/api/check', json={'username': 'kavorix'}, headers=h)
-    assert r2.json()['balance'] == 2 and r2.json()['card']['status'] == 'free'
+    assert r2.json()['balance'] == 27 and r2.json()['card']['status'] == 'free'
 
     # invalid username: rejected locally, not charged
     r = await http.post('/api/check', json={'username': '1bad'}, headers={**auth(uid), **key()})
     assert r.status_code == 400 and r.json()['error']['code'] == 'INVALID_USERNAME'
-    assert (await me(http, uid))['balance'] == 2
+    assert (await me(http, uid))['balance'] == 27
 
     # every session in FloodWait -> 503, request refunded
     client.flood_all = True
@@ -69,7 +69,7 @@ async def test_manual_check_charges_once_and_refunds_on_failure(http, checker_en
     for p in pool.sessions.values():
         p.cooldown_until = None
     assert r.status_code == 503 and r.json()['error']['code'] == 'CHECKER_UNAVAILABLE'
-    assert (await me(http, uid))['balance'] == 2
+    assert (await me(http, uid))['balance'] == 27  # the 3 stars came back
 
     # collectible: purchase available -> Fragment price
     checker_env['fragment'].data['crypto'] = ('auction', '42000')
@@ -83,7 +83,8 @@ async def test_manual_check_charges_once_and_refunds_on_failure(http, checker_en
     client.overrides['durov'] = 'taken'
     r = await http.post('/api/check', json={'username': 'durov'}, headers={**auth(uid), **key()})
     assert r.json()['card']['status'] == 'fragment_sold'
-    assert (await me(http, uid))['balance'] == 0
+    assert (await me(http, uid))['balance'] == 21
+    await _set_balance(uid, 2)  # less than one check
 
     r = await http.post('/api/check', json={'username': 'another'}, headers={**auth(uid), **key()})
     assert r.status_code == 402 and r.json()['error']['code'] == 'INSUFFICIENT_BALANCE'
@@ -110,7 +111,7 @@ async def test_search_resumes_without_recharge(http, checker_env):
     job = (await http.post('/api/search', json=body, headers=h)).json()
     again = (await http.post('/api/search', json=body, headers=h)).json()
     assert again['id'] == job['id']  # idempotent
-    assert (await me(http, uid))['balance'] == 2
+    assert again['max_checks'] == 100 and (await me(http, uid))['balance'] == 0  # cheapest depth: 100 names for 30 stars
     r = await http.post('/api/search', json=body, headers={**auth(uid), **key()})
     assert r.status_code == 409 and r.json()['error']['details']['job_id'] == job['id']
 
@@ -152,13 +153,14 @@ async def test_search_resumes_without_recharge(http, checker_env):
     async with sessionmaker()() as db:
         charges = (await db.execute(select(func.count()).where(Ledger.user_id == uid, Ledger.reason == LedgerReason.search))).scalar_one()
     assert charges == 1
-    assert (await me(http, uid))['balance'] == 2
+    assert (await me(http, uid))['balance'] == 0
 
 
 async def test_search_stop_and_fail_refund(http, checker_env):
     w = checker_env['w']
     uid = 4002
     await me(http, uid)
+    await _set_balance(uid, 60)
     body = {
         'mode': 'generator',
         'pattern': 'pronounceable',
@@ -168,10 +170,10 @@ async def test_search_stop_and_fail_refund(http, checker_env):
     job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
     stopped = (await http.post(f'/api/search/{job["id"]}/stop', headers=auth(uid))).json()
     assert stopped['status'] == 'cancelled'
-    assert (await me(http, uid))['balance'] == 2  # stopping does not refund
+    assert (await me(http, uid))['balance'] == 30  # stopping does not refund
 
     job2 = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
-    assert (await me(http, uid))['balance'] == 1
+    assert (await me(http, uid))['balance'] == 0
     async with sessionmaker()() as db:
         j = await db.get(SearchJob, uuid.UUID(job2['id']))
         from datetime import UTC, datetime, timedelta
@@ -182,7 +184,7 @@ async def test_search_stop_and_fail_refund(http, checker_env):
     await w.maintenance_once()
     st = (await http.get(f'/api/search/{job2["id"]}', headers=auth(uid))).json()
     assert st['status'] == 'failed'
-    assert (await me(http, uid))['balance'] == 2  # refunded
+    assert (await me(http, uid))['balance'] == 30  # the whole price is refunded
 
     r = await http.post(
         '/api/search',
@@ -202,14 +204,9 @@ async def test_payments_and_slots(http, fake_bot):
     uid = 5002
     await http.get('/api/me', headers=auth(uid, start_param=f'ref_{ref["referral_code"]}'))
     shop = (await http.get('/api/shop', headers=auth(uid))).json()
-    assert [(p['quantity'], p['price_stars']) for p in shop['products']] == [
-        (10, 50),
-        (25, 100),
-        (50, 175),
-        (100, 300),
-        (250, 650),
-    ]
-    assert shop['next_slot_price'] == 50 and shop['free_requests'] == 3
+    assert [(p['quantity'], p['price_stars']) for p in shop['products']] == [(50, 50), (100, 100), (260, 250), (530, 500), (1100, 1000)]
+    assert shop['next_slot_price'] == 50 and shop['free_requests'] == 30 and shop['check_price'] == 3
+    assert [t['depth'] for t in shop['search_tiers']] == [100, 250, 500, 1000]
 
     o = (
         await http.post(
@@ -221,36 +218,39 @@ async def test_payments_and_slots(http, fake_bot):
     inv = fake_bot.invoices[-1]
     assert inv['currency'] == 'XTR' and inv['prices'][0].amount == 50 and inv['payload'] == o['order_id']
     # nothing is credited before Telegram confirms the payment
-    assert (await me(http, uid))['balance'] == 3
+    assert (await me(http, uid))['balance'] == 30
     assert await payments.validate_pre_checkout(uid, o['order_id'], 'XTR', 50) is None
     assert await payments.validate_pre_checkout(uid, o['order_id'], 'XTR', 1) is not None
     assert await payments.validate_pre_checkout(9999, o['order_id'], 'XTR', 50) is not None
 
     await payments.on_successful_payment(uid, o['order_id'], 'charge-1', 'XTR', 50)
     await payments.on_successful_payment(uid, o['order_id'], 'charge-1', 'XTR', 50)  # duplicate update
-    assert (await me(http, uid))['balance'] == 13
-    assert (await me(http, 5001))['balance'] == 3 + 3 + 5  # join + first purchase bonus
+    assert (await me(http, uid))['balance'] == 80
+    assert (await me(http, 5001))['balance'] == 30 + 10 + 15  # join + first purchase bonus
     order = (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()
     assert order['status'] == 'paid'
 
-    # second purchase: no second referral bonus
-    o2 = (await http.post('/api/orders', json={'kind': 'slot'}, headers={**auth(uid), **key()})).json()
-    assert fake_bot.invoices[-1]['prices'][0].amount == 50
-    await payments.on_successful_payment(uid, o2['order_id'], 'charge-2', 'XTR', 50)
-    assert (await me(http, 5001))['balance'] == 11
+    # slots are bought from the balance; a retry with the same key charges once
+    assert (await http.post('/api/orders', json={'kind': 'slot'}, headers={**auth(uid), **key()})).status_code == 422
+    h = {**auth(uid), **key()}
+    r = (await http.post('/api/slots', json={}, headers=h)).json()
+    assert r == {'slots_total': 2, 'balance': 30}
+    assert (await http.post('/api/slots', json={}, headers=h)).json() == {'slots_total': 2, 'balance': 30}
     shop = (await http.get('/api/shop', headers=auth(uid))).json()
     assert shop['slots_total'] == 2 and shop['next_slot_price'] == 75
+    r = await http.post('/api/slots', json={}, headers={**auth(uid), **key()})
+    assert r.status_code == 402 and r.json()['error']['code'] == 'INSUFFICIENT_BALANCE'
 
     # unknown payment payload -> automatic refund, nothing credited
     await payments.on_successful_payment(uid, str(uuid.uuid4()), 'charge-x', 'XTR', 50)
     assert 'charge-x' in [c for _, c in fake_bot.refunds]
 
-    # admin refund of the requests order takes the requests back
+    # admin refund of the top-up takes the stars back (never below zero)
     r = await http.post(f'/api/admin/payments/{o["order_id"]}/refund', headers=auth(ADMIN))
     assert r.status_code == 200, r.text
-    assert (await me(http, uid))['balance'] == 3
+    assert (await me(http, uid))['balance'] == 0
     hist = (await http.get('/api/orders', headers=auth(uid))).json()['items']
-    assert {h['status'] for h in hist} == {'paid', 'refunded'}
+    assert [h['status'] for h in hist] == ['refunded']
 
 
 async def test_monitoring_notifies_on_change(http, checker_env, fake_bot):
@@ -332,7 +332,7 @@ async def test_admin(http):
     users = (await http.get('/api/admin/users?q=8001', headers=auth(ADMIN))).json()['items']
     assert users[0]['id'] == uid
     r = await http.post(f'/api/admin/users/{uid}/balance', json={'delta': 10}, headers=auth(ADMIN))
-    assert r.json()['balance'] == 13
+    assert r.json()['balance'] == 40
     r = await http.post(f'/api/admin/users/{uid}/block', json={'reason': 'spam'}, headers=auth(ADMIN))
     assert r.json()['is_blocked']
     assert (await http.get('/api/shop', headers=auth(uid))).status_code == 403
@@ -342,9 +342,17 @@ async def test_admin(http):
 
     p = (await http.get('/api/admin/prices', headers=auth(ADMIN))).json()
     p['slot_prices'] = [60, 80, 120]
-    p['products'] = p['products'][:2] + [{'id': 0, 'quantity': 500, 'price_stars': 1200}]
+    p['products'] = p['products'][:2] + [{'id': 0, 'quantity': 600, 'price_stars': 500}]
+    p['check_price'] = 4
+    p['search_tiers'] = [{'depth': 300, 'price': 80}, {'depth': 150, 'price': 40}]
     p2 = (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).json()
-    assert p2['slot_prices'] == [60, 80, 120] and [x['quantity'] for x in p2['products']] == [10, 25, 500]
+    assert p2['slot_prices'] == [60, 80, 120] and [x['quantity'] for x in p2['products']] == [50, 100, 600]
+    assert p2['check_price'] == 4 and p2['search_tiers'] == [{'depth': 150, 'price': 40}, {'depth': 300, 'price': 80}]
+    p['search_tiers'] = [{'depth': 150, 'price': 40}, {'depth': 150, 'price': 50}]
+    assert (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).status_code == 422
+    # put the defaults back for the other tests
+    p['check_price'], p['search_tiers'] = 3, [{'depth': d, 'price': c} for d, c in ((100, 30), (250, 60), (500, 100), (1000, 175))]
+    assert (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).status_code == 200
     assert (await http.get('/api/shop', headers=auth(uid))).json()['next_slot_price'] == 60
     for path in ('payments', 'searches', 'monitors', 'sessions'):
         assert (await http.get(f'/api/admin/{path}', headers=auth(ADMIN))).status_code == 200
@@ -353,18 +361,18 @@ async def test_admin(http):
 async def test_admin_grant_by_username(http, fake_bot):
     uid = 8101
     r = await http.get('/api/me', headers=auth(uid, username='Lucky_User'))
-    assert r.json()['balance'] == 3
+    assert r.json()['balance'] == 30
     body = {'user': '@lucky_user', 'amount': 10}
     assert (await http.post('/api/admin/grant', json=body, headers=auth(uid, username='Lucky_User'))).status_code == 403
     h = {**auth(ADMIN), 'Idempotency-Key': 'grant-test-0001'}
     r = await http.post('/api/admin/grant', json=body, headers=h)
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d['applied'] == 10 and d['user']['balance'] == 13 and d['notified'] is True
+    assert d['applied'] == 10 and d['user']['balance'] == 40 and d['notified'] is True
     assert fake_bot.sent[-1][0] == uid and '10' in fake_bot.sent[-1][1]
     # retry with the same key does not grant twice
     d = (await http.post('/api/admin/grant', json=body, headers=h)).json()
-    assert d['replay'] is True and d['user']['balance'] == 13
+    assert d['replay'] is True and d['user']['balance'] == 40
     # by ID, negative amount is clamped to the balance, no notification
     sent = len(fake_bot.sent)
     d = (
@@ -374,7 +382,7 @@ async def test_admin_grant_by_username(http, fake_bot):
             headers=auth(ADMIN),
         )
     ).json()
-    assert d['applied'] == -13 and d['user']['balance'] == 0 and len(fake_bot.sent) == sent
+    assert d['applied'] == -40 and d['user']['balance'] == 0 and len(fake_bot.sent) == sent
     r = await http.post(
         '/api/admin/grant',
         json={'user': 'nobody_here', 'amount': 5},
@@ -567,3 +575,25 @@ async def test_search_prefilter_skips_account_calls(http, checker_env):
 
         n = (await db.execute(select(func.count()).where(Check.source == 'tme'))).scalar_one()
     assert n == len(FakeTme.hits)
+
+
+async def _set_balance(uid: int, value: int):
+    from app.db.models import User
+
+    async with sessionmaker()() as db:
+        (await db.get(User, uid)).balance = value
+        await db.commit()
+
+
+async def test_search_depth_is_priced(http):
+    uid = 4101
+    await me(http, uid)
+    await _set_balance(uid, 100)
+    body = {'mode': 'auto', 'filters': {'length_min': 6, 'length_max': 7, 'chars': 'letters', 'category': 'regular'}, 'target': 3}
+    r = await http.post('/api/search', json={**body, 'depth': 300}, headers={**auth(uid), **key()})
+    assert r.status_code == 422 and r.json()['error']['details']['depths'] == [100, 250, 500, 1000]
+    r = await http.post('/api/search', json={**body, 'depth': 500}, headers={**auth(uid), **key()})
+    assert r.json()['max_checks'] == 500 and (await me(http, uid))['balance'] == 0
+    await http.post(f'/api/search/{r.json()["id"]}/stop', headers=auth(uid))
+    r = await http.post('/api/search', json={**body, 'depth': 1000}, headers={**auth(uid), **key()})
+    assert r.status_code == 402 and r.json()['error']['code'] == 'INSUFFICIENT_BALANCE'

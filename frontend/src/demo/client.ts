@@ -60,7 +60,7 @@ const me = {
   username: 'alex',
   photo_url: null,
   language: 'ru' as const,
-  balance: 248,
+  balance: 740,
   monitor_slots: 5,
   monitors_used: 3,
   favorites_count: 4,
@@ -187,7 +187,7 @@ const users: AdminUser[] = [
     id: 777,
     first_name: 'Alex',
     username: 'alex',
-    balance: 248,
+    balance: 740,
     monitor_slots: 3,
     is_blocked: false,
     is_admin: true,
@@ -242,6 +242,13 @@ const sessions = [
   },
 ];
 
+const TIERS = [
+  { depth: 100, price: 30 },
+  { depth: 250, price: 60 },
+  { depth: 500, price: 100 },
+  { depth: 1000, price: 175 },
+];
+
 const page = <T>(items: T[]) => ({ items, next_cursor: null });
 const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms + Math.random() * 180));
 
@@ -257,7 +264,7 @@ function route(method: string, path: string, body: any): unknown {
   if (p === '/me/notifications') return { ...me, can_notify: true };
   if (p === '/check') {
     const u = String(body.username).toLowerCase();
-    me.balance -= 1;
+    me.balance -= 3;
     const st: UsernameStatus = u.length <= 4 ? 'fragment_available' : u.length % 3 === 0 ? 'taken' : 'free';
     return {
       card: card(u, st, { is_favorite: favorites.has(u), is_monitored: monitors.some((m) => m.username === u) }),
@@ -283,7 +290,7 @@ function route(method: string, path: string, body: any): unknown {
         checked: 0,
         found: 0,
         target: body.target,
-        max_checks: 500,
+        max_checks: body.depth ?? 100,
         error: null,
         waiting_until: null,
         waiting_reason: null,
@@ -292,7 +299,7 @@ function route(method: string, path: string, body: any): unknown {
         results: [],
         recent: [],
       };
-      me.balance -= body.target;
+      me.balance -= TIERS.find((x) => x.depth === body.depth)?.price ?? 30;
       jobs.set(id, { job, started: Date.now() });
       return job;
     }
@@ -340,35 +347,45 @@ function route(method: string, path: string, body: any): unknown {
   if (p === '/shop')
     return {
       products: [
-        { id: 1, kind: 'requests', quantity: 25, price_stars: 50 },
-        { id: 2, kind: 'requests', quantity: 100, price_stars: 175 },
-        { id: 3, kind: 'requests', quantity: 300, price_stars: 450 },
-        { id: 4, kind: 'requests', quantity: 1000, price_stars: 1250 },
+        { id: 1, kind: 'requests', quantity: 50, price_stars: 50 },
+        { id: 2, kind: 'requests', quantity: 100, price_stars: 100 },
+        { id: 3, kind: 'requests', quantity: 260, price_stars: 250 },
+        { id: 4, kind: 'requests', quantity: 530, price_stars: 500 },
+        { id: 5, kind: 'requests', quantity: 1100, price_stars: 1000 },
       ],
-      next_slot_price: 75,
+      next_slot_price: 50 + Math.max(0, me.monitor_slots - 1) * 25,
       slots_total: me.monitor_slots,
-      free_requests: 10,
-      search_max_checks: 500,
-      referral_join_bonus: 5,
-      referral_purchase_bonus: 10,
+      free_requests: 30,
+      check_price: 3,
+      search_tiers: TIERS,
+      referral_join_bonus: 10,
+      referral_purchase_bonus: 15,
     };
+  if (p === '/slots') {
+    const price = 50 + Math.max(0, me.monitor_slots - 1) * 25;
+    if (me.balance < price) throw new ApiError(402, 'INSUFFICIENT_BALANCE', 'Not enough stars');
+    me.balance -= price;
+    me.monitor_slots += 1;
+    return { slots_total: me.monitor_slots, balance: me.balance };
+  }
   if (p === '/orders' && method === 'POST') return { order_id: 'o' + Date.now(), invoice_link: 'demo' };
   if (seg[0] === 'orders' && seg[1]) {
-    me.balance += 100;
-    return { id: seg[1], kind: 'requests', quantity: 100, price_stars: 175, status: 'paid', created_at: ago(0), paid_at: ago(0) };
+    me.balance += 260;
+    return { id: seg[1], kind: 'requests', quantity: 260, price_stars: 250, status: 'paid', created_at: ago(0), paid_at: ago(0) };
   }
   if (p === '/orders')
     return page([
-      { id: 'o1', kind: 'requests', quantity: 100, price_stars: 175, status: 'paid', created_at: ago(2900), paid_at: ago(2900) },
-      { id: 'o2', kind: 'slot', quantity: 1, price_stars: 75, status: 'paid', created_at: ago(9000), paid_at: ago(9000) },
+      { id: 'o1', kind: 'requests', quantity: 530, price_stars: 500, status: 'paid', created_at: ago(2900), paid_at: ago(2900) },
+      { id: 'o2', kind: 'requests', quantity: 260, price_stars: 250, status: 'paid', created_at: ago(9000), paid_at: ago(9000) },
     ]);
   if (p === '/ledger')
     return page([
-      { id: 5, delta: -5, reason: 'search', created_at: ago(90) },
-      { id: 4, delta: -1, reason: 'check', created_at: ago(200) },
-      { id: 3, delta: 100, reason: 'purchase', created_at: ago(2900) },
-      { id: 2, delta: 5, reason: 'referral_join', created_at: ago(6000) },
-      { id: 1, delta: 10, reason: 'signup_bonus', created_at: ago(57600) },
+      { id: 6, delta: -60, reason: 'search', created_at: ago(90) },
+      { id: 5, delta: -3, reason: 'check', created_at: ago(200) },
+      { id: 4, delta: -75, reason: 'slot', created_at: ago(1000) },
+      { id: 3, delta: 530, reason: 'purchase', created_at: ago(2900) },
+      { id: 2, delta: 10, reason: 'referral_join', created_at: ago(6000) },
+      { id: 1, delta: 30, reason: 'signup_bonus', created_at: ago(57600) },
     ]);
   if (p === '/referrals')
     return {
@@ -440,12 +457,13 @@ function route(method: string, path: string, body: any): unknown {
       ? body
       : {
           products: (route('GET', '/shop', null) as any).products,
-          slot_prices: [75, 120, 200],
-          free_requests: 10,
-          referral_join_bonus: 5,
-          referral_purchase_bonus: 10,
+          slot_prices: [50, 75, 100],
+          free_requests: 30,
+          referral_join_bonus: 10,
+          referral_purchase_bonus: 15,
           search_target_default: 5,
-          search_max_checks: 500,
+          check_price: 3,
+          search_tiers: TIERS,
         };
   if (p === '/admin/sessions/login') return { flow_id: 'demo', next: 'code', phone_masked: '+799•••••' + String(body.phone).slice(-3) };
   if (p === '/admin/sessions/login/demo') {

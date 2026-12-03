@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import idem_key, page, page_params
 from app.auth.deps import active_user
-from app.db.models import Order, OrderStatus, Product, User
+from app.db.models import LedgerReason, Order, OrderStatus, Product, User
 from app.db.session import get_db
 from app.errors import AppError
-from app.services import payments, settings_store
+from app.services import billing, payments, settings_store
 
 router = APIRouter()
 
@@ -43,14 +43,15 @@ async def shop(u: User = Depends(active_user), db: AsyncSession = Depends(get_db
         'next_slot_price': settings_store.slot_price(conf, u.slots_purchased),
         'slots_total': u.monitor_slots,
         'free_requests': conf['free_requests'],
-        'search_max_checks': conf['search_max_checks'],
+        'check_price': conf['check_price'],
+        'search_tiers': settings_store.search_tiers(conf),
         'referral_join_bonus': conf['referral_join_bonus'],
         'referral_purchase_bonus': conf['referral_purchase_bonus'],
     }
 
 
 class CreateOrder(BaseModel):
-    kind: Literal['requests', 'slot']
+    kind: Literal['requests']  # a balance top-up; everything else is paid from the balance
     product_id: int | None = None
 
 
@@ -58,6 +59,20 @@ class CreateOrder(BaseModel):
 async def create_order(body: CreateOrder, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
     order = await payments.create_order(db, u, body.kind, body.product_id, key)
     return {'order_id': str(order.id), 'invoice_link': order.invoice_link}
+
+
+@router.post('/slots')
+async def buy_slot(key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    """One more monitoring slot, paid from the balance. A retry with the same key never charges twice."""
+    lkey = f'slot:{u.id}:{key}'
+    if await billing.find(db, lkey) is None:
+        price = settings_store.slot_price(await settings_store.get_all(db), u.slots_purchased)
+        if await billing.apply(db, u.id, -price, LedgerReason.slot, lkey, 'slot', str(u.slots_purchased + 1)):
+            u.monitor_slots += 1
+            u.slots_purchased += 1
+        await db.commit()
+        await db.refresh(u)
+    return {'slots_total': u.monitor_slots, 'balance': u.balance}
 
 
 @router.get('/orders')

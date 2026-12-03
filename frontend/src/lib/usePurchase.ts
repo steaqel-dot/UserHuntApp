@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
-import { qk, useCreateOrder } from '../api/hooks';
+import { newIdempotencyKey } from '../api/client';
+import { qk, useBuySlot, useCreateOrder, useShop } from '../api/hooks';
 import type { Order } from '../api/types';
 import { useErrorText, useToast } from '../components/ui';
 import { useT } from '../i18n';
-import { openInvoice } from './telegram';
+import { haptic, openInvoice } from './telegram';
 
 /**
  * Stars purchase flow:
@@ -14,8 +15,14 @@ import { openInvoice } from './telegram';
  * 3) credits are granted ONLY by the bot's successful_payment webhook on the server;
  *    here we poll the order until the server confirms it.
  */
+/** Price of a manual check in stars (from the shop settings; 3 until they load). */
+export function useCheckPrice() {
+  return useShop().data?.check_price ?? 3;
+}
+
 export function usePurchase() {
   const create = useCreateOrder();
+  const slot = useBuySlot();
   const qc = useQueryClient();
   const toast = useToast();
   const errText = useErrorText();
@@ -31,7 +38,23 @@ export function usePurchase() {
     return null;
   }
 
-  async function buy(body: { kind: 'requests'; product_id: number } | { kind: 'slot' }, tag: string) {
+  /** Monitoring slots are paid from the balance, no invoice. */
+  async function buySlot() {
+    if (busy) return;
+    setBusy('slot');
+    try {
+      await slot.mutateAsync(newIdempotencyKey());
+      haptic.success();
+      toast(t('shop.slotBought'), 'success');
+    } catch (e) {
+      haptic.error();
+      toast(errText(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function buy(body: { kind: 'requests'; product_id: number }, tag: string) {
     if (busy) return;
     setBusy(tag);
     try {
@@ -42,10 +65,7 @@ export function usePurchase() {
       toast(t('shop.paying'));
       const order = await waitPaid(order_id);
       if (order?.status === 'paid') {
-        toast(
-          order.kind === 'slot' ? `${t('shop.paid')}: ${t('order.slot')}` : `${t('shop.paid')}: ${t('common.requestsLong', { n: order.quantity })}`,
-          'success',
-        );
+        toast(`${t('shop.paid')}: +${t('common.requestsLong', { n: order.quantity })}`, 'success');
       }
     } catch (e) {
       toast(errText(e), 'error');
@@ -59,5 +79,5 @@ export function usePurchase() {
     }
   }
 
-  return { buy, busy };
+  return { buy, buySlot, busy };
 }

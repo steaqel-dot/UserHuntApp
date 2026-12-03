@@ -8,11 +8,13 @@ import { useT, type TKey } from '../i18n';
 import { dateTime, normalizeUsername, relTime, ton } from '../lib/format';
 import { canShareMessage, copyText, haptic, miniAppLink, openTelegramLink, shareMessage, tg } from '../lib/telegram';
 import { useQuickCheck } from '../lib/useQuickCheck';
+import { useCheckPrice } from '../lib/usePurchase';
 
 export default function UsernamePage() {
   const { username: raw = '' } = useParams();
   const username = normalizeUsername(raw);
   const { t, lang } = useT();
+  const checkPrice = useCheckPrice();
   const nav = useNavigate();
   const card = useCard(username);
   const fav = useToggleFavorite();
@@ -23,8 +25,19 @@ export default function UsernamePage() {
   const toast = useToast();
   const errText = useErrorText();
 
-  if (card.isPending) return <div className="page"><div className="skeleton" style={{ height: 260, borderRadius: 22 }} /><Loading rows={2} /></div>;
-  if (card.isError) return <div className="page"><ErrorState error={card.error} onRetry={() => card.refetch()} /></div>;
+  if (card.isPending)
+    return (
+      <div className="page">
+        <div className="skeleton" style={{ height: 260, borderRadius: 22 }} />
+        <Loading rows={2} />
+      </div>
+    );
+  if (card.isError)
+    return (
+      <div className="page">
+        <ErrorState error={card.error} onRetry={() => card.refetch()} />
+      </div>
+    );
   const c = card.data;
 
   async function toggleFav() {
@@ -91,7 +104,9 @@ export default function UsernamePage() {
           </div>
           <div style={{ textAlign: 'center' }}>
             <RareScore value={c.rare_score} size="lg" />
-            <div className="hint" style={{ marginTop: 4, fontSize: 11 }}>{t('card.rareScore')}</div>
+            <div className="hint" style={{ marginTop: 4, fontSize: 11 }}>
+              {t('card.rareScore')}
+            </div>
           </div>
         </div>
 
@@ -103,7 +118,9 @@ export default function UsernamePage() {
           {c.checked_at && (
             <>
               <dt />
-              <dd className="muted" style={{ fontWeight: 400, fontSize: 12, marginTop: -8 }}>{dateTime(c.checked_at, lang)}</dd>
+              <dd className="muted" style={{ fontWeight: 400, fontSize: 12, marginTop: -8 }}>
+                {dateTime(c.checked_at, lang)}
+              </dd>
             </>
           )}
           {c.fragment?.price_ton && (
@@ -159,7 +176,7 @@ export default function UsernamePage() {
       )}
 
       <Button block loading={quick.pending} onClick={() => quick.run(c.username)}>
-        <IRefresh size={18} /> {t(c.checked_at ? 'card.recheck' : 'card.check')}
+        <IRefresh size={18} /> {t(c.checked_at ? 'card.recheck' : 'card.check', { p: checkPrice })}
       </Button>
     </div>
   );

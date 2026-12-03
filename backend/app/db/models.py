@@ -53,6 +53,7 @@ class LedgerReason(str, enum.Enum):
     referral_join = 'referral_join'
     referral_purchase = 'referral_purchase'
     admin_adjust = 'admin_adjust'
+    slot = 'slot'  # monitoring slot paid from the balance
 
 
 class OrderKind(str, enum.Enum):

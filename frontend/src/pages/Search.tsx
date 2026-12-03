@@ -5,7 +5,7 @@ import { useCreateSearch, useShop } from '../api/hooks';
 import type { CharKind, GeneratorPattern, SearchFilters } from '../api/types';
 import { IHistory } from '../components/Icons';
 import { UsernameCheckForm } from '../components/UsernameInput';
-import { Button, Notice, Seg, Stepper, Switch, useErrorText, useToast } from '../components/ui';
+import { Button, Seg, Stepper, Switch, useErrorText, useToast } from '../components/ui';
 import { useT, type TKey } from '../i18n';
 import { haptic } from '../lib/telegram';
 import { useQuickCheck } from '../lib/useQuickCheck';
@@ -24,7 +24,11 @@ const DEFAULT_FILTERS: SearchFilters = {
 };
 
 const PATTERNS: GeneratorPattern[] = ['pronounceable', 'word', 'repeat', 'word_number', 'short'];
-const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16);
+const clean = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '')
+    .slice(0, 16);
 
 export default function Search() {
   const { t } = useT();
@@ -36,6 +40,7 @@ export default function Search() {
   const [f, setF] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [pattern, setPattern] = useState<GeneratorPattern>('pronounceable');
   const [target, setTarget] = useState(5);
+  const [depth, setDepth] = useState(0); // 0 = cheapest tier until the shop settings load
   const set = <K extends keyof SearchFilters>(k: K, v: SearchFilters[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const create = useCreateSearch();
@@ -46,6 +51,8 @@ export default function Search() {
   // One idempotency key per submission attempt: a retried request after a network glitch never charges twice.
   const keyRef = useRef(newIdempotencyKey());
 
+  const tiers = shop.data?.search_tiers ?? [];
+  const tier = tiers.find((x) => x.depth === depth) ?? tiers[0];
   const minLen = f.category === 'regular' ? 5 : 4;
   const lengthIssue = f.starts_with.length + f.ends_with.length > f.length_max;
   const startIssue = f.starts_with !== '' && !/^[a-z]/.test(f.starts_with);
@@ -55,7 +62,13 @@ export default function Search() {
     try {
       const job = await create.mutateAsync({
         key: keyRef.current,
-        body: { mode: tab === 'generator' ? 'generator' : 'auto', filters: f, pattern: tab === 'generator' ? pattern : undefined, target },
+        body: {
+          mode: tab === 'generator' ? 'generator' : 'auto',
+          filters: f,
+          pattern: tab === 'generator' ? pattern : undefined,
+          target,
+          depth: tier?.depth,
+        },
       });
       keyRef.current = newIdempotencyKey();
       nav(`/search/${job.id}`);
@@ -92,7 +105,14 @@ export default function Search() {
       <span className="label">{t('search.category')}</span>
       <Seg
         value={f.category}
-        onChange={(v) => setF((p) => ({ ...p, category: v, length_min: v === 'regular' ? Math.max(5, p.length_min) : p.length_min, length_max: Math.max(p.length_max, v === 'regular' ? 5 : 4) }))}
+        onChange={(v) =>
+          setF((p) => ({
+            ...p,
+            category: v,
+            length_min: v === 'regular' ? Math.max(5, p.length_min) : p.length_min,
+            length_max: Math.max(p.length_max, v === 'regular' ? 5 : 4),
+          }))
+        }
         options={[
           { v: 'regular', l: t('search.category.regular') },
           { v: 'collectible', l: t('search.category.collectible') },
@@ -131,7 +151,7 @@ export default function Search() {
       {tab === 'manual' && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontWeight: 700 }}>{t('search.manualTitle')}</div>
-          <p className="hint">{t('search.manualHint')}</p>
+          <p className="hint">{t('search.manualHint', { p: shop.data?.check_price ?? 3 })}</p>
           <UsernameCheckForm onSubmit={quick.run} pending={quick.pending} autoFocus />
         </div>
       )}
@@ -154,11 +174,23 @@ export default function Search() {
           <div className="row-gap">
             <div className="field">
               <label>{t('search.startsWith')}</label>
-              <input className={`input ${startIssue ? 'invalid' : ''}`} value={f.starts_with} onChange={(e) => set('starts_with', clean(e.target.value))} placeholder="a" autoCapitalize="none" />
+              <input
+                className={`input ${startIssue ? 'invalid' : ''}`}
+                value={f.starts_with}
+                onChange={(e) => set('starts_with', clean(e.target.value))}
+                placeholder="a"
+                autoCapitalize="none"
+              />
             </div>
             <div className="field">
               <label>{t('search.endsWith')}</label>
-              <input className="input" value={f.ends_with} onChange={(e) => set('ends_with', clean(e.target.value))} placeholder="x" autoCapitalize="none" />
+              <input
+                className="input"
+                value={f.ends_with}
+                onChange={(e) => set('ends_with', clean(e.target.value))}
+                placeholder="x"
+                autoCapitalize="none"
+              />
             </div>
           </div>
           {startIssue && <div className="hint error">{t('search.invalid.start')}</div>}
@@ -189,7 +221,13 @@ export default function Search() {
           {lengthBlock}
           <div className="field">
             <label>{t('search.contains')}</label>
-            <input className="input" value={f.contains} onChange={(e) => set('contains', clean(e.target.value))} placeholder="cat" autoCapitalize="none" />
+            <input
+              className="input"
+              value={f.contains}
+              onChange={(e) => set('contains', clean(e.target.value))}
+              placeholder="cat"
+              autoCapitalize="none"
+            />
           </div>
           {targetBlock}
         </div>
@@ -197,9 +235,26 @@ export default function Search() {
 
       {tab !== 'manual' && (
         <>
-          {shop.data && <Notice>{t('search.costNote', { max: shop.data.search_max_checks })}</Notice>}
-          <Button block loading={create.isPending} disabled={lengthIssue || startIssue} onClick={start}>
-            {t(tab === 'generator' ? 'search.startGen' : 'search.start')}
+          {tiers.length > 0 && (
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <span className="label">{t('search.depth')}</span>
+              <div className="tiers">
+                {tiers.map((x) => (
+                  <button
+                    key={x.depth}
+                    className={`tier ${x.depth === tier?.depth ? 'on' : ''}`}
+                    onClick={() => (haptic.select(), setDepth(x.depth))}
+                  >
+                    <b>{t('search.depthNames', { n: x.depth })}</b>
+                    <span>{t('common.stars', { n: x.price })}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="hint">{t('search.costNote', { max: tier?.depth ?? 0 })}</p>
+            </div>
+          )}
+          <Button block loading={create.isPending} disabled={lengthIssue || startIssue || !tier} onClick={start}>
+            {t(tab === 'generator' ? 'search.startGen' : 'search.start', { p: tier?.price ?? '…' })}
           </Button>
         </>
       )}

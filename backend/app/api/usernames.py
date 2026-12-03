@@ -20,7 +20,7 @@ from app.db.models import Check, Favorite, Ledger, LedgerReason, User
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import QUEUE_FAST, get_redis
-from app.services import billing, card_image, records
+from app.services import billing, card_image, records, settings_store
 from app.services.notifier import open_button
 from app.services.rarescore import rare_score
 
@@ -33,7 +33,7 @@ class CheckBody(BaseModel):
 
 
 async def _refund(db: AsyncSession, user_id: int, charge: Ledger):
-    await billing.apply(db, user_id, 1, LedgerReason.refund, f'refund:{charge.idempotency_key}', 'ledger', str(charge.id))
+    await billing.apply(db, user_id, -charge.delta, LedgerReason.refund, f'refund:{charge.idempotency_key}', 'ledger', str(charge.id))
 
 
 @router.post('/check')
@@ -49,7 +49,8 @@ async def manual_check(body: CheckBody, key: str = Depends(idem_key), u: User = 
         refunded = await billing.find(db, f'refund:{lkey}') is not None
         return {'card': (await records.cards(db, u.id, [chk.username], {chk.username: chk}))[0], 'charged': not refunded, 'balance': u.balance}
 
-    charge = await billing.apply(db, u.id, -1, LedgerReason.check, lkey, 'username', username)
+    price = int(await settings_store.get(db, 'check_price'))
+    charge = await billing.apply(db, u.id, -price, LedgerReason.check, lkey, 'username', username)
     await db.commit()
 
     redis = await get_redis()

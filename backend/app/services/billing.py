@@ -1,4 +1,4 @@
-"""Request balance changes. Every change is a ledger row with a unique idempotency key,
+"""Balance changes (Telegram Stars). Every change is a ledger row with a unique idempotency key,
 applied in the same transaction as the balance update (docs §2.1)."""
 
 from __future__ import annotations
@@ -24,11 +24,11 @@ async def apply(
     """Applies `delta` to the user's balance. Returns the new ledger row, or None if `key`
     was already applied (idempotent replay). Raises INSUFFICIENT_BALANCE on overdraft.
     With allow_partial=True a debit is clamped to the available balance (used for refunds
-    of purchased-but-spent requests). Caller commits."""
+    of purchased-but-spent stars). Caller commits."""
     user = (await db.execute(select(User).where(User.id == user_id).with_for_update())).scalar_one()
     if delta < 0 and user.balance + delta < 0:
         if not allow_partial:
-            raise AppError('INSUFFICIENT_BALANCE', 'Not enough requests', status=402)
+            raise AppError('INSUFFICIENT_BALANCE', 'Not enough stars on the balance', status=402)
         delta = -user.balance
     stmt = (
         insert(Ledger)

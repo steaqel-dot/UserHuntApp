@@ -47,7 +47,7 @@ export default function Monitor() {
   const add = useAddMonitors();
   const rm = useRemoveMonitor();
   const notify = useEnableNotifications();
-  const { buy, busy } = usePurchase();
+  const { buySlot, busy } = usePurchase();
   const toast = useToast();
   const errText = useErrorText();
   const [open, setOpen] = useState(false);
@@ -124,7 +124,7 @@ export default function Monitor() {
           <Button onClick={() => setOpen(true)} disabled={free <= 0}>
             <IPlus size={18} /> {t('monitor.add')}
           </Button>
-          <Button variant="secondary" loading={busy === 'slot'} onClick={() => buy({ kind: 'slot' }, 'slot')}>
+          <Button variant="secondary" loading={busy === 'slot'} onClick={buySlot}>
             {t('monitor.buySlot', { price: d.next_slot_price })}
           </Button>
         </div>

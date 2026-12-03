@@ -103,10 +103,11 @@ async def _fail_and_refund(db, job: SearchJob, reason: str):
     job.error = reason
     job.finished_at = _now()
     job.waiting_until = None
+    charge = await billing.find(db, f'search:{job.id}')
     await billing.apply(
         db,
         job.user_id,
-        1,
+        -charge.delta if charge is not None else 0,
         LedgerReason.refund,
         f'refund:search:{job.id}',
         'search',

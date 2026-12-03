@@ -42,6 +42,7 @@ class CreateSearch(BaseModel):
     filters: Filters
     pattern: Literal['word', 'pronounceable', 'repeat', 'word_number', 'short'] | None = None
     target: int = Field(default=5, ge=1, le=20)
+    depth: int = Field(default=0, ge=0, le=100000)  # names to check at most; 0 = the cheapest tier
 
 
 async def enqueue_search(job_id: uuid.UUID):
@@ -70,6 +71,11 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
         raise AppError('ACTIVE_SEARCH_EXISTS', 'You already have a running search', status=409, details={'job_id': str(active)})
 
     conf = await settings_store.get_all(db)
+    tiers = settings_store.search_tiers(conf)
+    depth = body.depth or tiers[0]['depth']
+    price = settings_store.search_price(conf, depth)
+    if price is None:
+        raise AppError('VALIDATION', 'Unknown search depth', status=422, details={'depths': [t['depth'] for t in tiers]})
     job = SearchJob(
         id=uuid.uuid4(),
         user_id=u.id,
@@ -79,14 +85,14 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
         seed=random.SystemRandom().randrange(1, 2**62),
         status=JobStatus.queued,
         target=body.target,
-        max_checks=int(conf['search_max_checks']),
+        max_checks=depth,
         idempotency_key=jkey,
         last_progress_at=now(),
     )
     db.add(job)
     await db.flush()
     # charge exactly once, in the same transaction as the job (docs §2.5)
-    await billing.apply(db, u.id, -1, LedgerReason.search, f'search:{job.id}', 'search', str(job.id))
+    await billing.apply(db, u.id, -price, LedgerReason.search, f'search:{job.id}', 'search', str(job.id))
     await db.commit()
     try:
         await enqueue_search(job.id)

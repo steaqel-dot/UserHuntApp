@@ -19,9 +19,9 @@ from app.services import billing, notifier, settings_store
 log = logging.getLogger(__name__)
 
 TITLES = {
-    'ru': {'requests': ('{n} запросов UserHunt', 'Пакет запросов: 1 автопоиск или 1 проверка = 1 запрос'),
+    'ru': {'requests': ('+{n} ⭐ на баланс UserHunt', 'Пополнение баланса UserHunt: поиски, проверки и слоты оплачиваются с баланса'),
            'slot': ('Слот мониторинга UserHunt', 'Дополнительный слот мониторинга username. Навсегда.')},
-    'en': {'requests': ('{n} UserHunt requests', 'Request pack: 1 auto search or 1 manual check = 1 request'),
+    'en': {'requests': ('+{n} ⭐ UserHunt balance', 'UserHunt balance top-up: searches, checks and slots are paid from the balance'),
            'slot': ('UserHunt monitoring slot', 'One more username monitoring slot. Forever.')},
 }
 

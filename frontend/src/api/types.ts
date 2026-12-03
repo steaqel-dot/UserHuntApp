@@ -1,13 +1,6 @@
 // Mirrors backend Pydantic schemas (docs/ARCHITECTURE.md §7).
 
-export type UsernameStatus =
-  | 'free'
-  | 'taken'
-  | 'invalid'
-  | 'fragment_available'
-  | 'fragment_sold'
-  | 'fragment_unknown'
-  | 'error';
+export type UsernameStatus = 'free' | 'taken' | 'invalid' | 'fragment_available' | 'fragment_sold' | 'fragment_unknown' | 'error';
 
 export type Lang = 'ru' | 'en';
 
@@ -75,6 +68,7 @@ export interface CreateSearchBody {
   filters: SearchFilters;
   pattern?: GeneratorPattern;
   target: number;
+  depth?: number;
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'cancelled' | 'failed';
@@ -135,9 +129,15 @@ export interface Shop {
   next_slot_price: number;
   slots_total: number;
   free_requests: number;
-  search_max_checks: number;
+  check_price: number;
+  search_tiers: SearchTier[];
   referral_join_bonus: number;
   referral_purchase_bonus: number;
+}
+
+export interface SearchTier {
+  depth: number;
+  price: number;
 }
 
 export interface Order {
@@ -236,7 +236,8 @@ export interface AdminPrices {
   referral_join_bonus: number;
   referral_purchase_bonus: number;
   search_target_default: number;
-  search_max_checks: number;
+  check_price: number;
+  search_tiers: SearchTier[];
 }
 
 export interface AdminSession {

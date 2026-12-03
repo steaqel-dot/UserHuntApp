@@ -43,7 +43,7 @@ export default function History() {
       ) : jobs.isError ? (
         <ErrorState error={jobs.error} onRetry={() => jobs.refetch()} />
       ) : items.length === 0 ? (
-        <Empty icon={<IHistory size={24} />} text={t('home.noRecent')} action={<Button size="sm" onClick={() => nav('/search')}>{t('search.start')}</Button>} />
+        <Empty icon={<IHistory size={24} />} text={t('home.noRecent')} action={<Button size="sm" onClick={() => nav('/search')}>{t('search.title')}</Button>} />
       ) : (
         <>
           <div className="list">{items.map((j) => <JobRow key={j.id} job={j} />)}</div>

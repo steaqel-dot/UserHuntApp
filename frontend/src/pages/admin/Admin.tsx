@@ -239,7 +239,7 @@ function Users() {
                   {u.first_name} {u.username && <span className="muted">@{u.username}</span>}
                 </div>
                 <div className="sub mono">
-                  {u.id} · {u.balance} req · {u.monitor_slots} sl · {u.stars_spent} ⭐ · {relTime(u.last_seen_at ?? u.created_at, lang)}
+                  {u.id} · {u.balance} ⭐ · {u.monitor_slots} sl · {u.stars_spent} ⭐ · {relTime(u.last_seen_at ?? u.created_at, lang)}
                 </div>
               </div>
               {u.is_blocked && <span className="badge error">{t('admin.block')}</span>}
@@ -427,7 +427,7 @@ function Prices() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => setP({ ...p, products: [...p.products, { id: 0, kind: 'requests', quantity: 10, price_stars: 50 }] })}
+          onClick={() => setP({ ...p, products: [...p.products, { id: 0, kind: 'requests', quantity: 100, price_stars: 100 }] })}
         >
           + {t('admin.addPackage')}
         </Button>
@@ -454,7 +454,46 @@ function Prices() {
         {numField('referral_join_bonus', 'admin.refJoin')}
         {numField('referral_purchase_bonus', 'admin.refBuy')}
         {numField('search_target_default', 'admin.searchTarget')}
-        {numField('search_max_checks', 'admin.searchMax')}
+        {numField('check_price', 'admin.checkPrice')}
+      </div>
+      <div className="section-title">{t('admin.searchTiers')}</div>
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="row-gap hint">
+          <span>{t('admin.searchMax')}</span>
+          <span>{t('admin.price')}</span>
+          <span style={{ flex: '0 0 40px' }} />
+        </div>
+        {p.search_tiers.map((x, i) => (
+          <div className="row-gap" key={i}>
+            <input
+              className="input"
+              type="number"
+              min={10}
+              value={x.depth}
+              onChange={(e) => setP({ ...p, search_tiers: p.search_tiers.map((y, j) => (j === i ? { ...y, depth: Number(e.target.value) } : y)) })}
+            />
+            <input
+              className="input"
+              type="number"
+              min={0}
+              value={x.price}
+              onChange={(e) => setP({ ...p, search_tiers: p.search_tiers.map((y, j) => (j === i ? { ...y, price: Number(e.target.value) } : y)) })}
+            />
+            <button
+              className="btn ghost icon"
+              style={{ flex: '0 0 40px', height: 48 }}
+              disabled={p.search_tiers.length <= 1}
+              onClick={() => setP({ ...p, search_tiers: p.search_tiers.filter((_, j) => j !== i) })}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        {p.search_tiers.length < 8 && (
+          <Button variant="ghost" size="sm" onClick={() => setP({ ...p, search_tiers: [...p.search_tiers, { depth: 2000, price: 300 }] })}>
+            + {t('admin.addTier')}
+          </Button>
+        )}
       </div>
       <Button
         block

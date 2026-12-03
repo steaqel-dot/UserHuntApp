@@ -174,10 +174,20 @@ export function useEnableNotifications() {
 // ---------- shop & payments ----------
 export const useShop = () => useQuery({ queryKey: qk.shop, queryFn: () => api<Shop>('/shop') });
 
+/** One more monitoring slot, paid from the balance. */
+export function useBuySlot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => api<{ slots_total: number; balance: number }>('/slots', { method: 'POST', body: {}, idempotencyKey: key }),
+    onSettled: () => {
+      for (const k of [qk.me, qk.shop, qk.monitors, qk.ledger]) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
 export const useCreateOrder = () =>
   useMutation({
-    mutationFn: (body: { kind: 'requests'; product_id: number } | { kind: 'slot' }) =>
-      api<CreatedOrder>('/orders', { method: 'POST', body, idempotencyKey: true }),
+    mutationFn: (body: { kind: 'requests'; product_id: number }) => api<CreatedOrder>('/orders', { method: 'POST', body, idempotencyKey: true }),
   });
 
 export const useOrder = (id: string | null) =>

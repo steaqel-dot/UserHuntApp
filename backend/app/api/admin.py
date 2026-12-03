@@ -138,7 +138,7 @@ class GrantIn(BaseModel):
 
 @router.post('/grant')
 async def grant(body: GrantIn, key: str = Depends(idem_key), admin: User = Depends(admin_user), db: AsyncSession = Depends(get_db)):
-    """Gives (or takes back, with a negative amount) requests by @username or ID."""
+    """Gives (or takes back, with a negative amount) stars by @username or ID."""
     if body.amount == 0:
         raise AppError('VALIDATION', 'Amount must not be 0', status=422)
     ref = body.user.strip().lstrip('@').strip()
@@ -197,6 +197,11 @@ class ProductIn(BaseModel):
     price_stars: int = Field(ge=1, le=100000)
 
 
+class TierIn(BaseModel):
+    depth: int = Field(ge=10, le=10000)
+    price: int = Field(ge=0, le=100000)
+
+
 class PricesIn(BaseModel):
     products: list[ProductIn] = Field(max_length=12)
     slot_prices: list[int] = Field(min_length=1, max_length=20)
@@ -204,7 +209,8 @@ class PricesIn(BaseModel):
     referral_join_bonus: int = Field(ge=0, le=1000)
     referral_purchase_bonus: int = Field(ge=0, le=1000)
     search_target_default: int = Field(ge=1, le=20)
-    search_max_checks: int = Field(ge=10, le=2000)
+    check_price: int = Field(ge=0, le=100000)
+    search_tiers: list[TierIn] = Field(min_length=1, max_length=8)
 
 
 async def _prices(db: AsyncSession) -> dict:
@@ -217,7 +223,8 @@ async def _prices(db: AsyncSession) -> dict:
         'referral_join_bonus': conf['referral_join_bonus'],
         'referral_purchase_bonus': conf['referral_purchase_bonus'],
         'search_target_default': conf['search_target_default'],
-        'search_max_checks': conf['search_max_checks'],
+        'check_price': conf['check_price'],
+        'search_tiers': settings_store.search_tiers(conf),
     }
 
 
@@ -247,7 +254,12 @@ async def put_prices(body: PricesIn, db: AsyncSession = Depends(get_db)):
     for pid, row in existing.items():
         if pid not in keep:
             row.active = False
-    await settings_store.put(db, body.model_dump(exclude={'products'}))
+    tiers = sorted(body.search_tiers, key=lambda t: t.depth)
+    if len({t.depth for t in tiers}) != len(tiers):
+        raise AppError('VALIDATION', 'Search depths must be different', status=422)
+    values = body.model_dump(exclude={'products', 'search_tiers'})
+    values.update(search_depths=[t.depth for t in tiers], search_prices=[t.price for t in tiers])
+    await settings_store.put(db, values)
     await db.commit()
     return await _prices(db)
 
