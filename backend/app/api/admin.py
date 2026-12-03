@@ -30,7 +30,7 @@ from app.db.models import (
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import get_redis
-from app.services import billing, notifier, payments, settings_store
+from app.services import billing, notifier, payments, session_login, settings_store
 
 router = APIRouter(prefix='/admin', dependencies=[Depends(admin_user)])
 
@@ -290,3 +290,34 @@ async def sessions(db: AsyncSession = Depends(get_db)):
         }
         for s in rows
     ]
+
+
+# ---------- adding checker accounts from the panel ----------
+class LoginStartIn(BaseModel):
+    phone: str = Field(min_length=5, max_length=32)
+
+
+class LoginStepIn(BaseModel):
+    code: str | None = Field(default=None, max_length=16)
+    password: str | None = Field(default=None, max_length=256)
+
+
+@router.post('/sessions/login')
+async def session_login_start(body: LoginStartIn, admin: User = Depends(admin_user)):
+    """Step 1: Telegram sends a login code to the service account."""
+    return await session_login.start(await get_redis(), admin.id, body.phone)
+
+
+@router.post('/sessions/login/{flow_id}')
+async def session_login_step(flow_id: str, body: LoginStepIn, admin: User = Depends(admin_user), db: AsyncSession = Depends(get_db)):
+    """Step 2 (code) and, when the account has 2FA, step 3 (password). The checker picks the account up within a minute."""
+    return await session_login.submit(await get_redis(), db, admin.id, flow_id, body.code, body.password)
+
+
+@router.delete('/sessions/{session_id}', status_code=204)
+async def session_remove(session_id: int, db: AsyncSession = Depends(get_db)):
+    row = await db.get(MTProtoSession, session_id)
+    if row is None:
+        raise AppError('NOT_FOUND', 'Session not found', status=404)
+    await db.delete(row)
+    await db.commit()

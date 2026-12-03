@@ -221,6 +221,27 @@ const users: AdminUser[] = [
   },
 ];
 
+const sessions = [
+  {
+    id: 1,
+    phone_masked: '+7•••••••337',
+    status: 'active',
+    cooldown_until: null as string | null,
+    checks_today: 812,
+    last_used_at: ago(0) as string | null,
+    last_error: null as string | null,
+  },
+  {
+    id: 2,
+    phone_masked: '+7•••••••104',
+    status: 'cooldown',
+    cooldown_until: later(12),
+    checks_today: 1203,
+    last_used_at: ago(8),
+    last_error: 'FLOOD_WAIT',
+  },
+];
+
 const page = <T>(items: T[]) => ({ items, next_cursor: null });
 const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms + Math.random() * 180));
 
@@ -426,19 +447,28 @@ function route(method: string, path: string, body: any): unknown {
           search_target_default: 5,
           search_max_checks: 500,
         };
-  if (p === '/admin/sessions')
-    return [
-      { id: 1, phone_masked: '+7•••••••337', status: 'active', cooldown_until: null, checks_today: 812, last_used_at: ago(0), last_error: null },
-      {
-        id: 2,
-        phone_masked: '+7•••••••104',
-        status: 'cooldown',
-        cooldown_until: later(12),
-        checks_today: 1203,
-        last_used_at: ago(8),
-        last_error: 'FLOOD_WAIT',
-      },
-    ];
+  if (p === '/admin/sessions/login') return { flow_id: 'demo', next: 'code', phone_masked: '+799•••••' + String(body.phone).slice(-3) };
+  if (p === '/admin/sessions/login/demo') {
+    if (body.code) return { next: 'password', phone_masked: '+799•••••567' };
+    sessions.push({
+      id: sessions.length + 1,
+      phone_masked: '+799•••••567',
+      status: 'active',
+      cooldown_until: null,
+      checks_today: 0,
+      last_used_at: null,
+      last_error: null,
+    });
+    return { next: 'done', session_id: sessions.length, phone_masked: '+799•••••567', name: 'Checker', has_username: false };
+  }
+  if (seg[0] === 'admin' && seg[1] === 'sessions' && method === 'DELETE') {
+    sessions.splice(
+      sessions.findIndex((x) => x.id === Number(seg[2])),
+      1,
+    );
+    return undefined;
+  }
+  if (p === '/admin/sessions') return sessions;
   return undefined;
 }
 

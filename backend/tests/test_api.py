@@ -365,3 +365,83 @@ async def test_cors_for_github_pages(http):
     assert r.headers['access-control-allow-origin'] == 'https://someone.github.io'
     r = await http.options('/api/me', headers={'Origin': 'https://evil.example', 'Access-Control-Request-Method': 'GET'})
     assert 'access-control-allow-origin' not in r.headers
+
+
+async def test_admin_adds_checker_account(http, monkeypatch):
+    """Phone -> code -> 2FA password from the panel; the session lands in the DB encrypted."""
+    from cryptography.fernet import Fernet
+    from telethon import errors
+
+    from app.config import get_settings
+    from app.db.models import MTProtoSession
+    from app.services import crypto, session_login
+
+    monkeypatch.setattr(get_settings(), 'session_encryption_key', Fernet.generate_key().decode())
+    calls = []
+
+    class Me:
+        first_name = 'Checker'
+        username = None
+
+    class FakeClient:
+        def __init__(self, session=''):
+            self.session = self
+            self.state = session or 'authkey'
+
+        def save(self):
+            return self.state
+
+        async def connect(self):
+            pass
+
+        async def disconnect(self):
+            pass
+
+        async def send_code_request(self, phone):
+            calls.append(('send', phone))
+            return type('Sent', (), {'phone_code_hash': 'HASH'})()
+
+        async def sign_in(self, phone=None, code=None, phone_code_hash=None, password=None):
+            calls.append(('sign_in', self.state, code, phone_code_hash, password))
+            if code == '00000':
+                raise errors.PhoneCodeInvalidError(request=None)
+            if code:
+                self.state = 'authkey+code'
+                raise errors.SessionPasswordNeededError(request=None)
+            if password != 'secret':
+                raise errors.PasswordHashInvalidError(request=None)
+            self.state = 'authkey+authorized'
+
+        async def get_me(self):
+            return Me()
+
+    monkeypatch.setattr(session_login, '_client', lambda session='': FakeClient(session))
+
+    assert (await http.post('/api/admin/sessions/login', json={'phone': '+7 999 123-45-67'}, headers=auth(8201))).status_code == 403
+    r = await http.post('/api/admin/sessions/login', json={'phone': '+7 999 123-45-67'}, headers=auth(ADMIN))
+    assert r.status_code == 200, r.text
+    flow = r.json()['flow_id']
+    assert calls[-1] == ('send', '+79991234567') and r.json()['next'] == 'code'
+
+    url = f'/api/admin/sessions/login/{flow}'
+    r = await http.post(url, json={'code': '00000'}, headers=auth(ADMIN))
+    assert r.status_code == 422 and r.json()['error']['code'] == 'CODE_INVALID'
+    r = await http.post(url, json={'code': '12 345'}, headers=auth(ADMIN))
+    assert r.json()['next'] == 'password'
+    assert calls[-1][1:4] == ('authkey', '12345', 'HASH')
+    r = await http.post(url, json={'password': 'nope'}, headers=auth(ADMIN))
+    assert r.json()['error']['code'] == 'PASSWORD_INVALID'
+    r = await http.post(url, json={'password': 'secret'}, headers=auth(ADMIN))
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d['next'] == 'done' and d['phone_masked'] == '+799•••••567' and d['has_username'] is False
+
+    async with sessionmaker()() as db:
+        row = await db.get(MTProtoSession, d['session_id'])
+        assert crypto.decrypt(row.session_enc) == 'authkey+authorized'
+    assert any(s['id'] == d['session_id'] for s in (await http.get('/api/admin/sessions', headers=auth(ADMIN))).json())
+
+    # the flow is single use
+    assert (await http.post(url, json={'password': 'secret'}, headers=auth(ADMIN))).json()['error']['code'] == 'LOGIN_EXPIRED'
+    assert (await http.delete(f'/api/admin/sessions/{d["session_id"]}', headers=auth(ADMIN))).status_code == 204
+    assert (await http.delete(f'/api/admin/sessions/{d["session_id"]}', headers=auth(ADMIN))).status_code == 404

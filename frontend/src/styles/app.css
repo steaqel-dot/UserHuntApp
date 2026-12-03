@@ -444,3 +444,8 @@ textarea.input { height: auto; min-height: 96px; padding: 13px 15px; resize: ver
 .sheet .grab-zone .grab { margin: 0 auto; }
 .sheet.dragging { animation: none; transition: none; }
 .sheet.settle { transition: transform 0.35s cubic-bezier(0.25, 1.15, 0.5, 1); }
+
+/* step dots in multi-step sheets */
+.steps { display: flex; gap: 6px; }
+.steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); transition: background 0.3s var(--ease); }
+.steps span.on { background: var(--accent); }

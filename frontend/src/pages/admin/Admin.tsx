@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import { newIdempotencyKey } from '../../api/client';
+import { ApiError, newIdempotencyKey } from '../../api/client';
 import {
   useAdminGrant,
   useAdminMonitors,
@@ -12,9 +12,12 @@ import {
   useAdminStats,
   useAdminUserAction,
   useAdminUsers,
+  useRemoveSession,
   useSaveAdminPrices,
+  useSessionLogin,
 } from '../../api/hooks';
 import type { AdminGrantResult, AdminPrices, AdminUser } from '../../api/types';
+import { IPlus, ITrash } from '../../components/Icons';
 import { StatusBadge } from '../../components/username';
 import { Button, ErrorState, Loading, Notice, Seg, Sheet, Switch, useErrorText, useToast } from '../../components/ui';
 import { useT, type TKey } from '../../i18n';
@@ -30,7 +33,12 @@ export default function Admin() {
       <h1 className="page-title">{t('admin.title')}</h1>
       <div className="tabs-scroll">
         {sections.map((s) => (
-          <NavLink key={s} to={`/admin/${s}`} className={({ isActive }) => `chip ${isActive ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+          <NavLink
+            key={s}
+            to={`/admin/${s}`}
+            className={({ isActive }) => `chip ${isActive ? 'on' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center' }}
+          >
             {t(`admin.${s}` as TKey)}
           </NavLink>
         ))}
@@ -71,7 +79,10 @@ function Stats() {
     <>
       <div className="stats">
         {items.map(([k, v]) => (
-          <div className="stat" key={k}><div className="v">{num(v, lang)}</div><div className="l">{t(k)}</div></div>
+          <div className="stat" key={k}>
+            <div className="v">{num(v, lang)}</div>
+            <div className="l">{t(k)}</div>
+          </div>
         ))}
       </div>
       <div className="section-title">{t('admin.checker')}</div>
@@ -79,7 +90,9 @@ function Stats() {
       <div className="card">
         <dl className="kv">
           <dt>{t('admin.sessions')}</dt>
-          <dd>{c.sessions_active} / {c.sessions_cooldown} / {c.sessions_dead}</dd>
+          <dd>
+            {c.sessions_active} / {c.sessions_cooldown} / {c.sessions_dead}
+          </dd>
           <dt>{t('admin.capacity')}</dt>
           <dd>{num(c.capacity_per_hour, lang)}</dd>
           <dt>{t('admin.lag')}</dt>
@@ -149,7 +162,14 @@ function Grant() {
           </div>
           <span className="hint">{t('admin.grantUserHint')}</span>
         </div>
-        <Seg value={mode} onChange={setMode} options={[{ v: 'give', l: t('admin.grantGive') }, { v: 'take', l: t('admin.grantTake') }]} />
+        <Seg
+          value={mode}
+          onChange={setMode}
+          options={[
+            { v: 'give', l: t('admin.grantGive') },
+            { v: 'take', l: t('admin.grantTake') },
+          ]}
+        />
         <div className="field">
           <label>{t('admin.grantAmount')}</label>
           <div className="chips">
@@ -159,7 +179,15 @@ function Grant() {
               </button>
             ))}
           </div>
-          <input className="input" type="number" inputMode="numeric" min={1} max={100000} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={100000}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
+          />
         </div>
         {!take && <Switch checked={notify} onChange={setNotify} label={t('admin.grantNotify')} />}
         <Button variant={take ? 'danger' : 'primary'} block disabled={!name || n < 1} loading={grant.isPending} onClick={submit}>
@@ -253,21 +281,38 @@ function UserSheet({ user, onClose }: { user: AdminUser | null; onClose: () => v
   return (
     <Sheet open onClose={onClose} title={`${user.first_name} · ${user.id}`}>
       <dl className="kv">
-        <dt>{t('common.balance')}</dt><dd>{user.balance}</dd>
-        <dt>{t('monitor.slots')}</dt><dd>{user.monitor_slots}</dd>
-        <dt>Stars</dt><dd>{user.stars_spent} ⭐</dd>
+        <dt>{t('common.balance')}</dt>
+        <dd>{user.balance}</dd>
+        <dt>{t('monitor.slots')}</dt>
+        <dd>{user.monitor_slots}</dd>
+        <dt>Stars</dt>
+        <dd>{user.stars_spent} ⭐</dd>
       </dl>
-      <input className="input" inputMode="numeric" placeholder={t('admin.amount')} value={delta} onChange={(e) => setDelta(e.target.value.replace(/[^\d-]/g, ''))} />
+      <input
+        className="input"
+        inputMode="numeric"
+        placeholder={t('admin.amount')}
+        value={delta}
+        onChange={(e) => setDelta(e.target.value.replace(/[^\d-]/g, ''))}
+      />
       <div className="row-gap">
-        <Button variant="secondary" loading={act.isPending} onClick={() => run('balance')}>{t('admin.adjust')}</Button>
-        <Button variant="secondary" loading={act.isPending} onClick={() => run('slots')}>{t('admin.addSlots')}</Button>
+        <Button variant="secondary" loading={act.isPending} onClick={() => run('balance')}>
+          {t('admin.adjust')}
+        </Button>
+        <Button variant="secondary" loading={act.isPending} onClick={() => run('slots')}>
+          {t('admin.addSlots')}
+        </Button>
       </div>
       {user.is_blocked ? (
-        <Button variant="secondary" block loading={act.isPending} onClick={() => run('unblock')}>{t('admin.unblock')}</Button>
+        <Button variant="secondary" block loading={act.isPending} onClick={() => run('unblock')}>
+          {t('admin.unblock')}
+        </Button>
       ) : (
         <>
           <input className="input" placeholder={t('admin.blockReason')} value={reason} onChange={(e) => setReason(e.target.value)} />
-          <Button variant="danger" block loading={act.isPending} onClick={() => run('block')}>{t('admin.block')}</Button>
+          <Button variant="danger" block loading={act.isPending} onClick={() => run('block')}>
+            {t('admin.block')}
+          </Button>
         </>
       )}
     </Sheet>
@@ -287,8 +332,12 @@ function Payments() {
       {q.data.items.map((p) => (
         <div className="row" key={p.id} style={{ cursor: 'default' }}>
           <div className="grow">
-            <div className="title">{p.user_name} · {p.kind === 'slot' ? t('order.slot') : t('order.requests', { n: p.quantity })}</div>
-            <div className="sub">{dateTime(p.paid_at ?? p.created_at, lang)} · {t(`order.status.${p.status}` as TKey)}</div>
+            <div className="title">
+              {p.user_name} · {p.kind === 'slot' ? t('order.slot') : t('order.requests', { n: p.quantity })}
+            </div>
+            <div className="sub">
+              {dateTime(p.paid_at ?? p.created_at, lang)} · {t(`order.status.${p.status}` as TKey)}
+            </div>
           </div>
           <b className="mono">{p.price_stars} ⭐</b>
           {p.status === 'paid' && (
@@ -330,7 +379,14 @@ function Prices() {
   const numField = (k: keyof AdminPrices, label: TKey) => (
     <div className="range-row" key={k}>
       <span className="label">{t(label)}</span>
-      <input className="input" style={{ width: 96, height: 40 }} type="number" min={0} value={p[k] as number} onChange={(e) => setP({ ...p, [k]: Number(e.target.value) })} />
+      <input
+        className="input"
+        style={{ width: 96, height: 40 }}
+        type="number"
+        min={0}
+        value={p[k] as number}
+        onChange={(e) => setP({ ...p, [k]: Number(e.target.value) })}
+      />
     </div>
   );
 
@@ -338,15 +394,41 @@ function Prices() {
     <>
       <div className="section-title">{t('admin.packages')}</div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div className="row-gap hint"><span>{t('admin.qty')}</span><span>{t('admin.price')}</span><span style={{ flex: '0 0 40px' }} /></div>
+        <div className="row-gap hint">
+          <span>{t('admin.qty')}</span>
+          <span>{t('admin.price')}</span>
+          <span style={{ flex: '0 0 40px' }} />
+        </div>
         {p.products.map((pr, i) => (
           <div className="row-gap" key={pr.id || `new${i}`}>
-            <input className="input" type="number" min={1} value={pr.quantity} onChange={(e) => setP({ ...p, products: p.products.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)) })} />
-            <input className="input" type="number" min={1} value={pr.price_stars} onChange={(e) => setP({ ...p, products: p.products.map((x, j) => (j === i ? { ...x, price_stars: Number(e.target.value) } : x)) })} />
-            <button className="btn ghost icon" style={{ flex: '0 0 40px', height: 48 }} onClick={() => setP({ ...p, products: p.products.filter((_, j) => j !== i) })}>×</button>
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={pr.quantity}
+              onChange={(e) => setP({ ...p, products: p.products.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)) })}
+            />
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={pr.price_stars}
+              onChange={(e) => setP({ ...p, products: p.products.map((x, j) => (j === i ? { ...x, price_stars: Number(e.target.value) } : x)) })}
+            />
+            <button
+              className="btn ghost icon"
+              style={{ flex: '0 0 40px', height: 48 }}
+              onClick={() => setP({ ...p, products: p.products.filter((_, j) => j !== i) })}
+            >
+              ×
+            </button>
           </div>
         ))}
-        <Button variant="ghost" size="sm" onClick={() => setP({ ...p, products: [...p.products, { id: 0, kind: 'requests', quantity: 10, price_stars: 50 }] })}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setP({ ...p, products: [...p.products, { id: 0, kind: 'requests', quantity: 10, price_stars: 50 }] })}
+        >
           + {t('admin.addPackage')}
         </Button>
       </div>
@@ -356,7 +438,16 @@ function Prices() {
           <input
             className="input"
             value={p.slot_prices.join(', ')}
-            onChange={(e) => setP({ ...p, slot_prices: e.target.value.split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isFinite(n)) })}
+            onChange={(e) =>
+              setP({
+                ...p,
+                slot_prices: e.target.value
+                  .split(/[,\s]+/)
+                  .filter(Boolean)
+                  .map(Number)
+                  .filter((n) => Number.isFinite(n)),
+              })
+            }
           />
         </div>
         {numField('free_requests', 'admin.freeRequests')}
@@ -393,7 +484,9 @@ function Searches() {
       {q.data.items.map((j) => (
         <div className="row" key={j.id} style={{ cursor: 'default' }}>
           <div className="grow">
-            <div className="title">{j.user_name} · {t(j.mode === 'generator' ? 'job.generator' : 'job.auto')}</div>
+            <div className="title">
+              {j.user_name} · {t(j.mode === 'generator' ? 'job.generator' : 'job.auto')}
+            </div>
             <div className="sub mono">
               {t(`job.status.${j.status}` as TKey)} · {j.checked}/{j.max_checks} · {j.found}/{j.target} · {relTime(j.created_at, lang)}
             </div>
@@ -415,7 +508,9 @@ function Monitors() {
       {q.data.items.map((m) => (
         <div className="row" key={m.id} style={{ cursor: 'default' }}>
           <div className="grow">
-            <div className="title">@{m.username} <span className="muted">· {m.user_name}</span></div>
+            <div className="title">
+              @{m.username} <span className="muted">· {m.user_name}</span>
+            </div>
             <div className="u-meta">
               <StatusBadge status={m.last_status} />
               <span className="muted">{relTime(m.last_checked_at, lang)}</span>
@@ -430,26 +525,123 @@ function Monitors() {
 function Sessions() {
   const { t, lang } = useT();
   const q = useAdminSessions();
+  const remove = useRemoveSession();
+  const toast = useToast();
+  const errText = useErrorText();
+  const [adding, setAdding] = useState(false);
+
+  async function drop(id: number, phone: string) {
+    if (!(await confirmDialog(t('admin.sessRemoveConfirm', { phone })))) return;
+    try {
+      await remove.mutateAsync(id);
+      haptic.success();
+    } catch (e) {
+      toast(errText(e), 'error');
+    }
+  }
+
   if (q.isPending) return <Loading rows={3} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const live = q.data.filter((s) => s.status !== 'dead').length;
   return (
     <>
-      <Notice>{t('admin.sessionsHint')}</Notice>
-      <div className="list">
-        {q.data.map((s) => (
-          <div className="row" key={s.id} style={{ cursor: 'default' }}>
-            <div className="grow">
-              <div className="title mono">{s.phone_masked}</div>
-              <div className="sub mono">
-                {s.checks_today} today · {relTime(s.last_used_at, lang)}
-                {s.cooldown_until && ` · FloodWait → ${dateTime(s.cooldown_until, lang)}`}
+      <Notice>{t('admin.sessionsHint', { n: live })}</Notice>
+      <Button block onClick={() => setAdding(true)}>
+        <IPlus size={18} /> {t('admin.sessAdd')}
+      </Button>
+      {q.data.length > 0 && (
+        <div className="list">
+          {q.data.map((s) => (
+            <div className="row" key={s.id} style={{ cursor: 'default' }}>
+              <div className="grow">
+                <div className="title mono">{s.phone_masked}</div>
+                <div className="sub mono">
+                  {s.checks_today} today{s.last_used_at && ` · ${relTime(s.last_used_at, lang)}`}
+                  {s.cooldown_until && ` · FloodWait → ${dateTime(s.cooldown_until, lang)}`}
+                </div>
+                {s.last_error && <div className="hint error">{s.last_error}</div>}
               </div>
-              {s.last_error && <div className="hint error">{s.last_error}</div>}
+              <span className={`badge ${s.status === 'active' ? 'free' : s.status === 'cooldown' ? 'fragment_unknown' : 'error'}`}>{s.status}</span>
+              <button className="btn ghost icon" aria-label={t('admin.sessRemove')} onClick={() => drop(s.id, s.phone_masked)}>
+                <ITrash size={18} />
+              </button>
             </div>
-            <span className={`badge ${s.status === 'active' ? 'free' : s.status === 'cooldown' ? 'fragment_unknown' : 'error'}`}>{s.status}</span>
-          </div>
+          ))}
+        </div>
+      )}
+      <AddSession open={adding} onClose={() => setAdding(false)} />
+    </>
+  );
+}
+
+/** Log a service account in: phone -> code from Telegram -> 2FA password (if the account has one). */
+function AddSession({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useT();
+  const login = useSessionLogin();
+  const toast = useToast();
+  const errText = useErrorText();
+  const [step, setStep] = useState<'phone' | 'code' | 'password'>('phone');
+  const [flow, setFlow] = useState('');
+  const [masked, setMasked] = useState('');
+  const [value, setValue] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setStep('phone');
+      setValue('');
+      setFlow('');
+    }
+  }, [open]);
+
+  async function next() {
+    try {
+      const r = await login.mutateAsync(step === 'phone' ? { phone: value } : { flow_id: flow, [step]: value });
+      setValue('');
+      if (r.flow_id) setFlow(r.flow_id);
+      setMasked(r.phone_masked);
+      if (r.next === 'done') {
+        haptic.success();
+        toast(t('admin.sessAdded', { phone: r.phone_masked }), 'success');
+        if (r.has_username) toast(t('admin.sessHasUsername'), 'error');
+        onClose();
+      } else setStep(r.next);
+    } catch (e) {
+      haptic.error();
+      if (e instanceof ApiError && (e.code === 'LOGIN_EXPIRED' || e.code === 'CODE_EXPIRED')) setStep('phone');
+      toast(errText(e), 'error');
+    }
+  }
+
+  const ready = step === 'phone' ? value.replace(/\D/g, '').length >= 7 : step === 'code' ? value.replace(/\D/g, '').length >= 5 : value.length > 0;
+  return (
+    <Sheet open={open} onClose={onClose} title={t('admin.sessAdd')}>
+      <div className="steps" aria-hidden>
+        {(['phone', 'code', 'password'] as const).map((s, i) => (
+          <span key={s} className={['phone', 'code', 'password'].indexOf(step) >= i ? 'on' : ''} />
         ))}
       </div>
-    </>
+      {step === 'phone' && <Notice kind="warn">{t('admin.sessWarn')}</Notice>}
+      <div className="field">
+        <label>{t(step === 'phone' ? 'admin.sessPhone' : step === 'code' ? 'admin.sessCode' : 'admin.sessPassword')}</label>
+        <input
+          key={step}
+          className="input"
+          autoFocus
+          type={step === 'password' ? 'password' : 'tel'}
+          inputMode={step === 'password' ? undefined : step === 'code' ? 'numeric' : 'tel'}
+          autoComplete={step === 'code' ? 'one-time-code' : 'off'}
+          placeholder={step === 'phone' ? '+7 999 123-45-67' : step === 'code' ? '12345' : ''}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && ready && !login.isPending && next()}
+        />
+        <span className="hint">
+          {step === 'phone' ? t('admin.sessPhoneHint') : step === 'code' ? t('admin.sessCodeHint', { phone: masked }) : t('admin.sessPasswordHint')}
+        </span>
+      </div>
+      <Button block disabled={!ready} loading={login.isPending} onClick={next}>
+        {t(step === 'phone' ? 'admin.sessSendCode' : 'admin.sessContinue')}
+      </Button>
+    </Sheet>
   );
 }
