@@ -1,0 +1,68 @@
+name: userhunt
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: userhunt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: userhunt
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U userhunt"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://userhunt:${POSTGRES_PASSWORD}@postgres:5432/userhunt
+      REDIS_URL: redis://redis:6379/0
+      PUBLIC_URL: https://${DOMAIN}
+      MEDIA_DIR: /var/lib/userhunt/media
+    volumes: [media:/var/lib/userhunt/media]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+
+  checker:
+    build: ../backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.workers.checker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://userhunt:${POSTGRES_PASSWORD}@postgres:5432/userhunt
+      REDIS_URL: redis://redis:6379/0
+      PUBLIC_URL: https://${DOMAIN}
+      MEDIA_DIR: /var/lib/userhunt/media
+    depends_on: [api]  # api runs the DB migrations
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_BOT_USERNAME: ${BOT_USERNAME:-UserHuntApp}
+        VITE_APP_SHORT_NAME: ${MINI_APP_SHORT_NAME:-}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes: [caddydata:/data, caddyconfig:/config]
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  redisdata:
+  media:
+  caddydata:
+  caddyconfig:

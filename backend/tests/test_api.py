@@ -1,0 +1,308 @@
+"""End-to-end API flows on real PostgreSQL/Redis with fake Telegram + Fragment."""
+
+import uuid
+
+from sqlalchemy import func, select
+
+from app.db.models import Ledger, LedgerReason, MonitorEvent, SearchJob
+from app.db.session import sessionmaker
+from tests.conftest import auth
+
+ADMIN = 1000
+
+
+def key():
+    return {'Idempotency-Key': uuid.uuid4().hex}
+
+
+async def me(http, uid):
+    r = await http.get('/api/me', headers=auth(uid))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_auth_required_and_invalid(http):
+    assert (await http.get('/api/me')).status_code == 401
+    bad = auth(1)['Authorization'].replace('Test', 'Evil')
+    r = await http.get('/api/me', headers={'Authorization': bad})
+    assert r.status_code == 401 and r.json()['error']['code'] == 'UNAUTHORIZED'
+
+
+async def test_signup_bonus_and_referral(http, fake_bot):
+    ref = await me(http, 2001)
+    assert ref['balance'] == 3
+    await me(http, 2002)  # second call must not grant the bonus again
+    friend = (await http.get('/api/me', headers=auth(2003, start_param=f'ref_{ref["referral_code"]}'))).json()
+    assert friend['balance'] == 3
+    assert (await me(http, 2001))['balance'] == 6  # +3 for the invited user
+    # same friend opening again with the link does not pay twice
+    await http.get('/api/me', headers=auth(2003, start_param=f'ref_{ref["referral_code"]}'))
+    assert (await me(http, 2001))['balance'] == 6
+    r = (await http.get('/api/referrals', headers=auth(2001))).json()
+    assert r['invited'] == 1 and r['earned'] == 3
+
+
+async def test_manual_check_charges_once_and_refunds_on_failure(http, checker_env):
+    client, pool = checker_env['client'], checker_env['pool']
+    uid = 3001
+    await me(http, uid)
+    client.overrides['kavorix'] = 'free'
+    h = {**auth(uid), **key()}
+    r = await http.post('/api/check', json={'username': '@Kavorix'}, headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body['card']['status'] == 'free' and body['charged'] and body['balance'] == 2
+    # replay with the same Idempotency-Key: same result, no second charge
+    r2 = await http.post('/api/check', json={'username': 'kavorix'}, headers=h)
+    assert r2.json()['balance'] == 2 and r2.json()['card']['status'] == 'free'
+
+    # invalid username: rejected locally, not charged
+    r = await http.post('/api/check', json={'username': '1bad'}, headers={**auth(uid), **key()})
+    assert r.status_code == 400 and r.json()['error']['code'] == 'INVALID_USERNAME'
+    assert (await me(http, uid))['balance'] == 2
+
+    # every session in FloodWait -> 503, request refunded
+    client.flood_all = True
+    r = await http.post('/api/check', json={'username': 'zenvaro'}, headers={**auth(uid), **key()})
+    client.flood_all = False
+    for p in pool.sessions.values():
+        p.cooldown_until = None
+    assert r.status_code == 503 and r.json()['error']['code'] == 'CHECKER_UNAVAILABLE'
+    assert (await me(http, uid))['balance'] == 2
+
+    # collectible: purchase available -> Fragment price
+    checker_env['fragment'].data['crypto'] = ('auction', '42000')
+    client.overrides['crypto'] = 'purchase'
+    r = await http.post('/api/check', json={'username': 'crypto'}, headers={**auth(uid), **key()})
+    c = r.json()['card']
+    assert c['status'] == 'fragment_available' and c['fragment']['price_ton'] == '42000' and c['collectible']
+
+    # taken + Fragment says sold -> fragment_sold
+    checker_env['fragment'].data['durov'] = ('sold', '1000')
+    client.overrides['durov'] = 'taken'
+    r = await http.post('/api/check', json={'username': 'durov'}, headers={**auth(uid), **key()})
+    assert r.json()['card']['status'] == 'fragment_sold'
+    assert (await me(http, uid))['balance'] == 0
+
+    r = await http.post('/api/check', json={'username': 'another'}, headers={**auth(uid), **key()})
+    assert r.status_code == 402 and r.json()['error']['code'] == 'INSUFFICIENT_BALANCE'
+
+    card = (await http.get('/api/usernames/kavorix', headers=auth(uid))).json()
+    assert card['status'] == 'free' and card['checked_at'] and 1 <= card['rare_score'] <= 100
+
+
+async def test_search_resumes_without_recharge(http, checker_env):
+    client, pool, w = checker_env['client'], checker_env['pool'], checker_env['w']
+    uid = 4001
+    await me(http, uid)
+    body = {'mode': 'auto', 'filters': {'length_min': 6, 'length_max': 7, 'chars': 'letters', 'category': 'regular'}, 'target': 3}
+    h = {**auth(uid), **key()}
+    job = (await http.post('/api/search', json=body, headers=h)).json()
+    again = (await http.post('/api/search', json=body, headers=h)).json()
+    assert again['id'] == job['id']  # idempotent
+    assert (await me(http, uid))['balance'] == 2
+    r = await http.post('/api/search', json=body, headers={**auth(uid), **key()})
+    assert r.status_code == 409 and r.json()['error']['details']['job_id'] == job['id']
+
+    # first run: Telegram rate-limits after the first call -> job pauses
+    calls_before = len(client.calls)
+    original = client.__call__
+
+    class Limited:
+        n = 0
+
+    async def limited(req):
+        Limited.n += 1
+        if Limited.n > 1:
+            client.flood_all = True
+        return await original(req)
+
+    pool.sessions[1].client = limited
+    await w._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:test')
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    assert st['status'] == 'running' and st['waiting_until'] is not None
+    checked_first = st['checked']
+    assert checked_first == 1
+
+    # recover and resume from the cursor
+    client.flood_all = False
+    pool.sessions[1].client = client
+    for p in pool.sessions.values():
+        p.cooldown_until = None
+    await w._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:test')
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    assert st['status'] == 'done'
+    assert st['found'] == 3 and len(st['results']) == 3
+    assert all(c['status'] == 'free' for c in st['results'])
+    names = client.calls[calls_before:]
+    assert len(names) == len(set(names)), 'no username may be checked twice after resume'
+
+    async with sessionmaker()() as db:
+        charges = (await db.execute(select(func.count()).where(Ledger.user_id == uid, Ledger.reason == LedgerReason.search))).scalar_one()
+    assert charges == 1
+    assert (await me(http, uid))['balance'] == 2
+
+
+async def test_search_stop_and_fail_refund(http, checker_env):
+    w = checker_env['w']
+    uid = 4002
+    await me(http, uid)
+    body = {'mode': 'generator', 'pattern': 'pronounceable', 'filters': {'length_min': 5, 'length_max': 6}, 'target': 5}
+    job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
+    stopped = (await http.post(f'/api/search/{job["id"]}/stop', headers=auth(uid))).json()
+    assert stopped['status'] == 'cancelled'
+    assert (await me(http, uid))['balance'] == 2  # stopping does not refund
+
+    job2 = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
+    assert (await me(http, uid))['balance'] == 1
+    async with sessionmaker()() as db:
+        j = await db.get(SearchJob, uuid.UUID(job2['id']))
+        from datetime import UTC, datetime, timedelta
+
+        j.last_progress_at = datetime.now(UTC) - timedelta(hours=7)
+        j.created_at = datetime.now(UTC) - timedelta(hours=7)
+        await db.commit()
+    await w.maintenance_once()
+    st = (await http.get(f'/api/search/{job2["id"]}', headers=auth(uid))).json()
+    assert st['status'] == 'failed'
+    assert (await me(http, uid))['balance'] == 2  # refunded
+
+    r = await http.post('/api/search', json={**body, 'filters': {'length_min': 5, 'length_max': 5, 'starts_with': 'abcdef'}}, headers={**auth(uid), **key()})
+    assert r.status_code == 422
+
+
+async def test_payments_and_slots(http, fake_bot):
+    from app.services import payments
+
+    ref = await me(http, 5001)
+    uid = 5002
+    await http.get('/api/me', headers=auth(uid, start_param=f'ref_{ref["referral_code"]}'))
+    shop = (await http.get('/api/shop', headers=auth(uid))).json()
+    assert [(p['quantity'], p['price_stars']) for p in shop['products']] == [(10, 50), (25, 100), (50, 175), (100, 300), (250, 650)]
+    assert shop['next_slot_price'] == 50 and shop['free_requests'] == 3
+
+    o = (await http.post('/api/orders', json={'kind': 'requests', 'product_id': shop['products'][0]['id']}, headers={**auth(uid), **key()})).json()
+    inv = fake_bot.invoices[-1]
+    assert inv['currency'] == 'XTR' and inv['prices'][0].amount == 50 and inv['payload'] == o['order_id']
+    # nothing is credited before Telegram confirms the payment
+    assert (await me(http, uid))['balance'] == 3
+    assert await payments.validate_pre_checkout(uid, o['order_id'], 'XTR', 50) is None
+    assert await payments.validate_pre_checkout(uid, o['order_id'], 'XTR', 1) is not None
+    assert await payments.validate_pre_checkout(9999, o['order_id'], 'XTR', 50) is not None
+
+    await payments.on_successful_payment(uid, o['order_id'], 'charge-1', 'XTR', 50)
+    await payments.on_successful_payment(uid, o['order_id'], 'charge-1', 'XTR', 50)  # duplicate update
+    assert (await me(http, uid))['balance'] == 13
+    assert (await me(http, 5001))['balance'] == 3 + 3 + 5  # join + first purchase bonus
+    order = (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()
+    assert order['status'] == 'paid'
+
+    # second purchase: no second referral bonus
+    o2 = (await http.post('/api/orders', json={'kind': 'slot'}, headers={**auth(uid), **key()})).json()
+    assert fake_bot.invoices[-1]['prices'][0].amount == 50
+    await payments.on_successful_payment(uid, o2['order_id'], 'charge-2', 'XTR', 50)
+    assert (await me(http, 5001))['balance'] == 11
+    shop = (await http.get('/api/shop', headers=auth(uid))).json()
+    assert shop['slots_total'] == 2 and shop['next_slot_price'] == 75
+
+    # unknown payment payload -> automatic refund, nothing credited
+    await payments.on_successful_payment(uid, str(uuid.uuid4()), 'charge-x', 'XTR', 50)
+    assert ('charge-x' in [c for _, c in fake_bot.refunds])
+
+    # admin refund of the requests order takes the requests back
+    r = await http.post(f'/api/admin/payments/{o["order_id"]}/refund', headers=auth(ADMIN))
+    assert r.status_code == 200, r.text
+    assert (await me(http, uid))['balance'] == 3
+    hist = (await http.get('/api/orders', headers=auth(uid))).json()['items']
+    assert {h['status'] for h in hist} == {'paid', 'refunded'}
+
+
+async def test_monitoring_notifies_on_change(http, checker_env, fake_bot):
+    client, w = checker_env['client'], checker_env['w']
+    uid = 6001
+    await me(http, uid)
+    r = await http.post('/api/monitors', json={'usernames': ['watchme', 'second', '1bad']}, headers=auth(uid))
+    body = r.json()
+    assert body['added'] == ['watchme']
+    assert {s['reason'] for s in body['skipped']} == {'no_slots', 'invalid'}
+    r = await http.post('/api/monitors', json={'usernames': ['third']}, headers=auth(uid))
+    assert r.status_code == 409 and r.json()['error']['code'] == 'NO_FREE_SLOTS'
+
+    # enable notifications (bot sends a real test message)
+    r = await http.post('/api/me/notifications', headers=auth(uid))
+    assert r.json()['can_notify'] is True
+
+    client.overrides['watchme'] = 'taken'
+    await w.monitor_once()
+    m = (await http.get('/api/monitors', headers=auth(uid))).json()['items'][0]
+    assert m['last_status'] == 'taken' and m['last_checked_at']
+    sent_before = len(fake_bot.sent)
+    # not due yet -> not checked again
+    assert await w.monitor_once() == 0
+
+    from sqlalchemy import update
+
+    from app.db.models import Monitor
+
+    async with sessionmaker()() as db:
+        await db.execute(update(Monitor).values(next_check_at=func.now()))
+        await db.commit()
+    client.overrides['watchme'] = 'free'
+    await w.monitor_once()
+    assert len(fake_bot.sent) == sent_before + 1
+    assert fake_bot.sent[-1][0] == uid and 'watchme' in fake_bot.sent[-1][1]
+    async with sessionmaker()() as db:
+        assert (await db.execute(select(func.count()).select_from(MonitorEvent))).scalar_one() >= 1
+
+    assert (await http.delete('/api/monitors/watchme', headers=auth(uid))).status_code == 204
+    assert (await http.get('/api/monitors', headers=auth(uid))).json()['slots_used'] == 0
+
+
+async def test_favorites_share_language(http, fake_bot):
+    uid = 7001
+    await me(http, uid)
+    assert (await http.post('/api/favorites', json={'username': 'melora'}, headers=auth(uid))).status_code == 204
+    favs = (await http.get('/api/favorites', headers=auth(uid))).json()['items']
+    assert favs[0]['username'] == 'melora' and favs[0]['is_favorite'] and favs[0]['status'] is None
+    r = (await http.post('/api/share/melora', headers=auth(uid))).json()
+    assert r['prepared_message_id'] == 'prepared-1' and r['image_url'].startswith('https://userhunt.test/media/cards/melora-')
+    assert (await http.patch('/api/me', json={'language': 'en'}, headers=auth(uid))).json()['language'] == 'en'
+    assert (await http.delete('/api/favorites/melora', headers=auth(uid))).status_code == 204
+
+
+async def test_admin(http):
+    uid = 8001
+    await me(http, uid)
+    assert (await http.get('/api/admin/stats', headers=auth(uid))).status_code == 403
+    s = (await http.get('/api/admin/stats', headers=auth(ADMIN))).json()
+    assert s['users_total'] >= 1 and 'checker' in s
+    users = (await http.get('/api/admin/users?q=8001', headers=auth(ADMIN))).json()['items']
+    assert users[0]['id'] == uid
+    r = await http.post(f'/api/admin/users/{uid}/balance', json={'delta': 10}, headers=auth(ADMIN))
+    assert r.json()['balance'] == 13
+    r = await http.post(f'/api/admin/users/{uid}/block', json={'reason': 'spam'}, headers=auth(ADMIN))
+    assert r.json()['is_blocked']
+    assert (await http.get('/api/shop', headers=auth(uid))).status_code == 403
+    assert (await http.get('/api/me', headers=auth(uid))).json()['is_blocked'] is True
+    await http.post(f'/api/admin/users/{uid}/unblock', json={}, headers=auth(ADMIN))
+    assert (await http.get('/api/shop', headers=auth(uid))).status_code == 200
+
+    p = (await http.get('/api/admin/prices', headers=auth(ADMIN))).json()
+    p['slot_prices'] = [60, 80, 120]
+    p['products'] = p['products'][:2] + [{'id': 0, 'quantity': 500, 'price_stars': 1200}]
+    p2 = (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).json()
+    assert p2['slot_prices'] == [60, 80, 120] and [x['quantity'] for x in p2['products']] == [10, 25, 500]
+    assert (await http.get('/api/shop', headers=auth(uid))).json()['next_slot_price'] == 60
+    for path in ('payments', 'searches', 'monitors', 'sessions'):
+        assert (await http.get(f'/api/admin/{path}', headers=auth(ADMIN))).status_code == 200
+
+
+async def test_webhook_secret(http):
+    r = await http.post('/api/telegram/webhook', json={'update_id': 1})
+    assert r.status_code == 403
+
+
+async def _redis():
+    from app.redis import get_redis
+
+    return await get_redis()

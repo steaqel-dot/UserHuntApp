@@ -88,7 +88,8 @@ export interface SearchJob {
   target: number;
   max_checks: number;
   error: string | null;
-  waiting_until: string | null; // set while the checker pool is in FloodWait
+  waiting_until: string | null; // set while the search is paused
+  waiting_reason: 'flood' | 'no_sessions' | 'errors' | null;
   created_at: string;
   finished_at: string | null;
   results: UsernameCard[];
@@ -183,7 +184,8 @@ export interface AdminStats {
     sessions_dead: number;
     capacity_per_hour: number;
     monitor_lag_seconds: number;
-    fragment_parser_ok: boolean;
+    fragment_parser_ok: boolean | null;
+    checker_online: boolean;
   };
 }
 

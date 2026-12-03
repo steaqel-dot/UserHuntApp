@@ -2,7 +2,7 @@
 
 > Этап 1–2 из плана: анализ технических возможностей, ограничения, стек, структура файлов,
 > схема БД, API и фоновые задачи. Этап 3 (интерфейс) — в `frontend/`.
-> Backend (этап 4) реализуется после согласования этого документа.
+> Этапы 4–5 (backend, деплой) реализованы; запуск описан в README.
 
 ---
 
@@ -56,10 +56,13 @@ Bot API **не умеет** проверять, свободен ли username: 
 выдуманный статус. Цена — в TON (как на Fragment); пересчёт в USD делается только если
 задан источник курса (опционально).
 
-> Проверка из этой среды разработки была невозможна: сетевой доступ к `fragment.com` и
-> `core.telegram.org` здесь закрыт. Поэтому в backend будет команда самопроверки
-> `python -m app.cli selftest`, которая на вашем сервере сверяет парсер Fragment и
-> MTProto-сессии на известных username (`durov`, `telegram` и т. п.) до запуска.
+> **Что и как проверено.** Сайты `fragment.com` и `core.telegram.org` из среды разработки были
+> недоступны, поэтому сигнатуры сверены с TL-схемой и списком ошибок, встроенными в Telethon 1.46:
+> `account.checkUsername → Bool`, `USERNAME_OCCUPIED`, `USERNAME_INVALID`,
+> `USERNAME_PURCHASE_AVAILABLE`, `FLOOD_WAIT_X`. Алгоритм initData сверен с
+> `aiogram.utils.web_app.check_webapp_signature`; это покрыто тестом. Разметка Fragment
+> проверяется на вашем сервере командой `python -m app.cli selftest`, а в админке видно,
+> распознаёт ли парсер страницы.
 
 ### 1.4. Итоговая модель статусов
 
@@ -230,6 +233,8 @@ UserHuntApp/
 ├── backend/                      ← этап 4
 │   ├── app/
 │   │   ├── main.py               FastAPI + webhook бота
+│   │   ├── workers/checker.py    процесс-чекер: владеет MTProto-сессиями (ручные проверки,
+│   │   │                         поиски, мониторинг, обслуживание очереди)
 │   │   ├── config.py             pydantic-settings, все секреты из env
 │   │   ├── db/                   models.py, session.py
 │   │   ├── auth/                 init_data.py (проверка подписи), deps.py
@@ -239,7 +244,6 @@ UserHuntApp/
 │   │   │                         checker.py (MTProto+Fragment), fragment.py,
 │   │   │                         session_pool.py, notifier.py, card.py
 │   │   ├── bot/                  handlers.py (start, pre_checkout, successful_payment)
-│   │   ├── workers/              search.py, monitor.py, settings.py (arq)
 │   │   └── cli.py                add-session, selftest, make-admin
 │   ├── alembic/
 │   └── tests/

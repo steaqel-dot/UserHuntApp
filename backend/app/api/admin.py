@@ -1,0 +1,266 @@
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from datetime import timedelta
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import cast, func, or_, select, String
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.common import job_dict, now, page, page_params
+from app.api.monitors import monitor_dict
+from app.api.shop import order_dict, product_dict
+from app.auth.deps import admin_user
+from app.db.models import (
+    Check,
+    LedgerReason,
+    Monitor,
+    MTProtoSession,
+    Order,
+    OrderStatus,
+    Product,
+    SearchJob,
+    SessionStatus,
+    User,
+)
+from app.db.session import get_db
+from app.errors import AppError
+from app.redis import get_redis
+from app.services import billing, payments, settings_store
+
+router = APIRouter(prefix='/admin', dependencies=[Depends(admin_user)])
+
+
+@router.get('/stats')
+async def stats(db: AsyncSession = Depends(get_db)):
+    t = now()
+    day = t.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    async def scalar(q):
+        return (await db.execute(q)).scalar_one() or 0
+
+    paid = Order.status == OrderStatus.paid
+    sess_counts = dict((await db.execute(select(MTProtoSession.status, func.count()).group_by(MTProtoSession.status))).all())
+    min_due = await scalar(select(func.min(Monitor.next_check_at)).where(Monitor.active.is_(True), Monitor.next_check_at < t))
+    r = await get_redis()
+    checker = json.loads(await r.get('checker:stats') or '{}')
+    last_ok = int(await r.get('fragment:last_ok') or 0)
+    last_fail = int(await r.get('fragment:last_fail') or 0)
+    return {
+        'users_total': await scalar(select(func.count()).select_from(User)),
+        'users_today': await scalar(select(func.count()).where(User.created_at >= day)),
+        'active_7d': await scalar(select(func.count()).where(User.last_seen_at >= t - timedelta(days=7))),
+        'stars_total': await scalar(select(func.sum(Order.price_stars)).where(paid)),
+        'stars_30d': await scalar(select(func.sum(Order.price_stars)).where(paid, Order.paid_at >= t - timedelta(days=30))),
+        'searches_today': await scalar(select(func.count()).where(SearchJob.created_at >= day)),
+        'checks_today': await scalar(select(func.count()).where(Check.checked_at >= day)),
+        'monitors_active': await scalar(select(func.count()).where(Monitor.active.is_(True))),
+        'checker': {
+            'sessions_active': sess_counts.get(SessionStatus.active, 0),
+            'sessions_cooldown': sess_counts.get(SessionStatus.cooldown, 0),
+            'sessions_dead': sess_counts.get(SessionStatus.dead, 0),
+            'capacity_per_hour': checker.get('capacity_per_hour', 0) if time.time() - checker.get('ts', 0) < 120 else 0,
+            'checker_online': time.time() - checker.get('ts', 0) < 120,
+            'monitor_lag_seconds': (t - min_due).total_seconds() if min_due else 0,
+            'fragment_parser_ok': None if not (last_ok or last_fail) else last_ok >= last_fail,
+        },
+    }
+
+
+def user_dict(u: User, spent: int = 0) -> dict:
+    return {
+        'id': u.id,
+        'first_name': u.first_name,
+        'username': u.username,
+        'balance': u.balance,
+        'monitor_slots': u.monitor_slots,
+        'is_blocked': u.is_blocked,
+        'is_admin': u.is_admin,
+        'stars_spent': int(spent or 0),
+        'created_at': u.created_at,
+        'last_seen_at': u.last_seen_at,
+    }
+
+
+@router.get('/users')
+async def users(q: str = '', limit: int = 50, cursor: str | None = None, db: AsyncSession = Depends(get_db)):
+    limit, offset = page_params(limit, cursor)
+    spent = (
+        select(Order.user_id, func.sum(Order.price_stars).label('spent')).where(Order.status == OrderStatus.paid).group_by(Order.user_id).subquery()
+    )
+    stmt = select(User, spent.c.spent).outerjoin(spent, spent.c.user_id == User.id)
+    q = q.strip().lstrip('@')
+    if q:
+        like = f'%{q.lower()}%'
+        stmt = stmt.where(or_(cast(User.id, String) == q, func.lower(User.username).like(like), func.lower(User.first_name).like(like)))
+    rows = (await db.execute(stmt.order_by(User.created_at.desc()).offset(offset).limit(limit + 1))).all()
+    return page([user_dict(u, s) for u, s in rows[:limit]], limit, offset, len(rows) > limit)
+
+
+class UserAction(BaseModel):
+    delta: int | None = Field(default=None, ge=-100000, le=100000)
+    reason: str | None = Field(default=None, max_length=256)
+
+
+@router.post('/users/{user_id}/{action}')
+async def user_action(user_id: int, action: Literal['block', 'unblock', 'balance', 'slots'], body: UserAction, admin: User = Depends(admin_user), db: AsyncSession = Depends(get_db)):
+    u = (await db.execute(select(User).where(User.id == user_id).with_for_update())).scalar_one_or_none()
+    if u is None:
+        raise AppError('NOT_FOUND', 'User not found', status=404)
+    if action == 'block':
+        if u.id == admin.id:
+            raise AppError('VALIDATION', 'You cannot block yourself', status=409)
+        u.is_blocked, u.block_reason = True, body.reason
+    elif action == 'unblock':
+        u.is_blocked, u.block_reason = False, None
+    elif action == 'balance':
+        if not body.delta:
+            raise AppError('VALIDATION', 'delta required', status=422)
+        await billing.apply(db, u.id, body.delta, LedgerReason.admin_adjust, f'admin:{admin.id}:{uuid.uuid4().hex}', 'admin', str(admin.id), allow_partial=True)
+    elif action == 'slots':
+        if not body.delta:
+            raise AppError('VALIDATION', 'delta required', status=422)
+        u.monitor_slots = max(1, u.monitor_slots + body.delta)
+    await db.commit()
+    await db.refresh(u)
+    return user_dict(u)
+
+
+@router.get('/payments')
+async def payments_list(limit: int = 100, cursor: str | None = None, db: AsyncSession = Depends(get_db)):
+    limit, offset = page_params(limit, cursor)
+    rows = (
+        await db.execute(
+            select(Order, User.first_name)
+            .join(User, User.id == Order.user_id)
+            .where(Order.status != OrderStatus.created)
+            .order_by(Order.created_at.desc())
+            .offset(offset)
+            .limit(limit + 1)
+        )
+    ).all()
+    items = [
+        {**order_dict(o), 'user_id': o.user_id, 'user_name': name, 'telegram_payment_charge_id': o.telegram_payment_charge_id}
+        for o, name in rows[:limit]
+    ]
+    return page(items, limit, offset, len(rows) > limit)
+
+
+@router.post('/payments/{order_id}/refund')
+async def refund(order_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    o = (await db.execute(select(Order).where(Order.id == order_id).with_for_update())).scalar_one_or_none()
+    if o is None:
+        raise AppError('NOT_FOUND', 'Order not found', status=404)
+    try:
+        o = await payments.refund(db, o)
+    except AppError:
+        raise
+    except Exception as e:  # noqa: BLE001 — Telegram rejected the refund
+        raise AppError('REFUND_FAILED', f'Telegram refused: {e}', status=502) from e
+    name = (await db.get(User, o.user_id)).first_name
+    return {**order_dict(o), 'user_id': o.user_id, 'user_name': name, 'telegram_payment_charge_id': o.telegram_payment_charge_id}
+
+
+class ProductIn(BaseModel):
+    id: int = 0
+    quantity: int = Field(ge=1, le=100000)
+    price_stars: int = Field(ge=1, le=100000)
+
+
+class PricesIn(BaseModel):
+    products: list[ProductIn] = Field(max_length=12)
+    slot_prices: list[int] = Field(min_length=1, max_length=20)
+    free_requests: int = Field(ge=0, le=1000)
+    referral_join_bonus: int = Field(ge=0, le=1000)
+    referral_purchase_bonus: int = Field(ge=0, le=1000)
+    search_target_default: int = Field(ge=1, le=20)
+    search_max_checks: int = Field(ge=10, le=2000)
+
+
+async def _prices(db: AsyncSession) -> dict:
+    conf = await settings_store.get_all(db)
+    prods = (await db.execute(select(Product).where(Product.active.is_(True)).order_by(Product.sort, Product.quantity))).scalars().all()
+    return {
+        'products': [product_dict(p) for p in prods],
+        'slot_prices': conf['slot_prices'],
+        'free_requests': conf['free_requests'],
+        'referral_join_bonus': conf['referral_join_bonus'],
+        'referral_purchase_bonus': conf['referral_purchase_bonus'],
+        'search_target_default': conf['search_target_default'],
+        'search_max_checks': conf['search_max_checks'],
+    }
+
+
+@router.get('/prices')
+async def get_prices(db: AsyncSession = Depends(get_db)):
+    return await _prices(db)
+
+
+@router.put('/prices')
+async def put_prices(body: PricesIn, db: AsyncSession = Depends(get_db)):
+    if any(p < 1 for p in body.slot_prices):
+        raise AppError('VALIDATION', 'Slot prices must be ≥ 1', status=422)
+    existing = {p.id: p for p in (await db.execute(select(Product))).scalars()}
+    keep: set[int] = set()
+    for i, p in enumerate(sorted(body.products, key=lambda x: x.quantity)):
+        row = existing.get(p.id)
+        # an existing product whose price/quantity changes is kept as history and replaced by a new row,
+        # so already-created invoices keep their original terms
+        if row is not None and row.active and row.quantity == p.quantity and row.price_stars == p.price_stars:
+            row.sort = i
+            keep.add(row.id)
+        else:
+            new = Product(quantity=p.quantity, price_stars=p.price_stars, active=True, sort=i)
+            db.add(new)
+            await db.flush()
+            keep.add(new.id)
+    for pid, row in existing.items():
+        if pid not in keep:
+            row.active = False
+    await settings_store.put(db, body.model_dump(exclude={'products'}))
+    await db.commit()
+    return await _prices(db)
+
+
+@router.get('/searches')
+async def searches(limit: int = 100, cursor: str | None = None, db: AsyncSession = Depends(get_db)):
+    limit, offset = page_params(limit, cursor)
+    rows = (
+        await db.execute(
+            select(SearchJob, User.first_name).join(User, User.id == SearchJob.user_id).order_by(SearchJob.created_at.desc()).offset(offset).limit(limit + 1)
+        )
+    ).all()
+    return page([{**job_dict(j), 'user_id': j.user_id, 'user_name': n} for j, n in rows[:limit]], limit, offset, len(rows) > limit)
+
+
+@router.get('/monitors')
+async def monitors(limit: int = 200, cursor: str | None = None, db: AsyncSession = Depends(get_db)):
+    limit, offset = page_params(limit, cursor)
+    rows = (
+        await db.execute(
+            select(Monitor, User.first_name).join(User, User.id == Monitor.user_id).where(Monitor.active.is_(True)).order_by(Monitor.created_at.desc()).offset(offset).limit(limit + 1)
+        )
+    ).all()
+    return page([{**monitor_dict(m), 'user_id': m.user_id, 'user_name': n} for m, n in rows[:limit]], limit, offset, len(rows) > limit)
+
+
+@router.get('/sessions')
+async def sessions(db: AsyncSession = Depends(get_db)):
+    rows = (await db.execute(select(MTProtoSession).order_by(MTProtoSession.id))).scalars().all()
+    today = now().date()
+    return [
+        {
+            'id': s.id,
+            'phone_masked': s.phone_masked,
+            'status': s.status.value,
+            'cooldown_until': s.cooldown_until if s.cooldown_until and s.cooldown_until > now() else None,
+            'checks_today': s.checks_today if s.checks_day == today else 0,
+            'last_used_at': s.last_used_at,
+            'last_error': s.last_error,
+        }
+        for s in rows
+    ]

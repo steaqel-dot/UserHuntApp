@@ -72,6 +72,7 @@ function Stats() {
         ))}
       </div>
       <div className="section-title">{t('admin.checker')}</div>
+      {!c.checker_online && <Notice kind="err">{t('admin.checkerOffline')}</Notice>}
       <div className="card">
         <dl className="kv">
           <dt>{t('admin.sessions')}</dt>
@@ -81,7 +82,9 @@ function Stats() {
           <dt>{t('admin.lag')}</dt>
           <dd style={{ color: c.monitor_lag_seconds > 300 ? 'var(--red)' : undefined }}>{Math.round(c.monitor_lag_seconds)} s</dd>
           <dt>{t('admin.fragmentOk')}</dt>
-          <dd style={{ color: c.fragment_parser_ok ? 'var(--green)' : 'var(--red)' }}>{t(c.fragment_parser_ok ? 'admin.ok' : 'admin.broken')}</dd>
+          <dd style={{ color: c.fragment_parser_ok == null ? undefined : c.fragment_parser_ok ? 'var(--green)' : 'var(--red)' }}>
+            {c.fragment_parser_ok == null ? '—' : t(c.fragment_parser_ok ? 'admin.ok' : 'admin.broken')}
+          </dd>
         </dl>
       </div>
     </>

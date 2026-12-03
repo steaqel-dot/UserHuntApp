@@ -1,0 +1,141 @@
+from __future__ import annotations
+
+import logging
+import random
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.common import idem_key, job_dict, now, page, page_params
+from app.auth.deps import active_user
+from app.db.models import Check, JobStatus, LedgerReason, SearchJob, SearchResult, User
+from app.db.session import get_db
+from app.errors import AppError
+from app.redis import QUEUE_SLOW, get_redis
+from app.services import billing, records, settings_store
+from app.services.generator import Spec, spec_problem
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+_part = Field(default='', max_length=16, pattern=r'^[a-z0-9_]*$')
+
+
+class Filters(BaseModel):
+    length_min: int = Field(ge=4, le=32)
+    length_max: int = Field(ge=4, le=32)
+    chars: Literal['letters', 'digits', 'mixed'] = 'letters'
+    allow_underscore: bool = False
+    starts_with: str = _part
+    ends_with: str = _part
+    contains: str = _part
+    category: Literal['regular', 'collectible', 'all'] = 'regular'
+
+
+class CreateSearch(BaseModel):
+    mode: Literal['auto', 'generator']
+    filters: Filters
+    pattern: Literal['word', 'pronounceable', 'repeat', 'word_number', 'short'] | None = None
+    target: int = Field(default=5, ge=1, le=20)
+
+
+async def enqueue_search(job_id: uuid.UUID):
+    r = await get_redis()
+    await r.enqueue_job('run_search', str(job_id), _queue_name=QUEUE_SLOW, _job_id=f'search:{job_id}:{uuid.uuid4().hex[:6]}')
+
+
+@router.post('/search')
+async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    jkey = f'{u.id}:{key}'
+    existing = (await db.execute(select(SearchJob).where(SearchJob.idempotency_key == jkey))).scalar_one_or_none()
+    if existing is not None:
+        return job_dict(existing)
+
+    spec = Spec.from_filters(body.filters.model_dump(), body.mode, body.pattern)
+    problem = spec_problem(spec)
+    if problem:
+        raise AppError('VALIDATION', problem, status=422)
+
+    active = (
+        await db.execute(
+            select(SearchJob.id).where(SearchJob.user_id == u.id, SearchJob.status.in_([JobStatus.queued, JobStatus.running])).limit(1)
+        )
+    ).scalar_one_or_none()
+    if active is not None:
+        raise AppError('ACTIVE_SEARCH_EXISTS', 'You already have a running search', status=409, details={'job_id': str(active)})
+
+    conf = await settings_store.get_all(db)
+    job = SearchJob(
+        id=uuid.uuid4(),
+        user_id=u.id,
+        mode=body.mode,
+        pattern=body.pattern if body.mode == 'generator' else None,
+        filters=body.filters.model_dump(),
+        seed=random.SystemRandom().randrange(1, 2**62),
+        status=JobStatus.queued,
+        target=body.target,
+        max_checks=int(conf['search_max_checks']),
+        idempotency_key=jkey,
+        last_progress_at=now(),
+    )
+    db.add(job)
+    await db.flush()
+    # charge exactly once, in the same transaction as the job (docs §2.5)
+    await billing.apply(db, u.id, -1, LedgerReason.search, f'search:{job.id}', 'search', str(job.id))
+    await db.commit()
+    try:
+        await enqueue_search(job.id)
+    except Exception:  # noqa: BLE001 — the checker's maintenance loop picks up queued jobs anyway
+        log.exception('enqueue of search %s failed; will be picked up by maintenance', job.id)
+    return job_dict(job)
+
+
+@router.get('/search')
+async def list_searches(limit: int = 20, cursor: str | None = None, u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    limit, offset = page_params(limit, cursor)
+    rows = (
+        await db.execute(
+            select(SearchJob).where(SearchJob.user_id == u.id).order_by(SearchJob.created_at.desc()).offset(offset).limit(limit + 1)
+        )
+    ).scalars().all()
+    return page([job_dict(j) for j in rows[:limit]], limit, offset, len(rows) > limit)
+
+
+async def _own_job(db: AsyncSession, job_id: str, user_id: int) -> SearchJob:
+    try:
+        jid = uuid.UUID(job_id)
+    except ValueError as e:
+        raise AppError('NOT_FOUND', 'Search not found', status=404) from e
+    job = await db.get(SearchJob, jid)
+    if job is None or job.user_id != user_id:
+        raise AppError('NOT_FOUND', 'Search not found', status=404)
+    return job
+
+
+@router.get('/search/{job_id}')
+async def get_search(job_id: str, u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    job = await _own_job(db, job_id, u.id)
+    rows = (
+        await db.execute(
+            select(SearchResult, Check).join(Check, Check.id == SearchResult.check_id).where(SearchResult.job_id == job.id).order_by(SearchResult.position)
+        )
+    ).all()
+    names = [r.SearchResult.username for r in rows]
+    checks = {r.SearchResult.username: r.Check for r in rows}
+    return job_dict(job, await records.cards(db, u.id, names, checks))
+
+
+@router.post('/search/{job_id}/stop')
+async def stop_search(job_id: str, u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    job = await _own_job(db, job_id, u.id)
+    await db.refresh(job, with_for_update=True)
+    if job.status in (JobStatus.queued, JobStatus.running):
+        job.status = JobStatus.cancelled
+        job.finished_at = now()
+        job.waiting_until = None
+    await db.commit()
+    return await get_search(job_id, u, db)

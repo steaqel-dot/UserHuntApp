@@ -1,0 +1,64 @@
+from functools import lru_cache
+from typing import Annotated
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """All secrets live only in the server environment (.env), never in the frontend."""
+
+    model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8', extra='ignore')
+
+    # --- Telegram bot ---
+    bot_token: str = Field(..., description='Token from @BotFather')
+    bot_username: str = 'UserHuntApp'
+    mini_app_short_name: str = ''  # t.me/<bot>/<short_name>; empty = main Mini App (t.me/<bot>?startapp=)
+    webhook_secret: str = Field(..., min_length=16, description='Secret for X-Telegram-Bot-Api-Secret-Token')
+    public_url: str = Field(..., description='HTTPS origin where the Mini App is served, e.g. https://userhunt.example.com')
+    admin_ids: Annotated[list[int], NoDecode] = []
+    init_data_max_age: int = 24 * 3600
+
+    # --- MTProto (my.telegram.org -> API development tools) ---
+    tg_api_id: int = 0
+    tg_api_hash: str = ''
+    session_encryption_key: str = Field('', description='Fernet key: python -m app.cli gen-key')
+
+    # --- storage ---
+    database_url: str = 'postgresql+asyncpg://userhunt:userhunt@localhost:5432/userhunt'
+    redis_url: str = 'redis://localhost:6379/0'
+    media_dir: str = '/var/lib/userhunt/media'
+
+    # --- checker tuning (see docs/ARCHITECTURE.md §3) ---
+    session_min_interval: float = 4.0  # seconds between two calls on one MTProto session
+    session_daily_cap: int = 400  # checks per session per day
+    check_cache_ttl: int = 60
+    fragment_cache_ttl: int = 600
+    fragment_timeout: float = 10.0
+    monitor_interval: int = 300  # 5 minutes
+    manual_check_timeout: float = 45.0
+    search_fail_after_hours: float = 6.0
+
+    @field_validator('admin_ids', mode='before')
+    @classmethod
+    def _split_ids(cls, v):
+        if isinstance(v, str):
+            return [int(x) for x in v.replace(' ', '').split(',') if x]
+        if isinstance(v, int):
+            return [v]
+        return v
+
+    @property
+    def public_origin(self) -> str:
+        return self.public_url.rstrip('/')
+
+    def mini_app_link(self, start_param: str | None = None) -> str:
+        base = f'https://t.me/{self.bot_username}'
+        if self.mini_app_short_name:
+            base += f'/{self.mini_app_short_name}'
+        return f'{base}?startapp={start_param}' if start_param else base
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

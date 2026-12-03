@@ -1,29 +1,174 @@
 # UserHunt (@UserHuntApp)
 
-Telegram Mini App для поиска, генерации и мониторинга Telegram username.
+Telegram Mini App для поиска, генерации и мониторинга Telegram username: автопоиск по фильтрам,
+генератор красивых комбинаций, ручная проверка, Rare Score, коллекционные username с Fragment,
+мониторинг каждые 5 минут с уведомлениями, оплата Telegram Stars, рефералы и админ-панель.
 
-## Статус
+* Архитектура, ограничения Telegram/Fragment, схема БД и API: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+* Frontend (React + TypeScript): [`frontend/`](frontend)
+* Backend (FastAPI + PostgreSQL + Redis + Telethon + aiogram): [`backend/`](backend)
+* Деплой (Docker Compose + Caddy с автоматическим HTTPS): [`deploy/`](deploy)
 
-| Этап | Что | Статус |
-|---|---|---|
-| 1–2 | Анализ ограничений, архитектура, схема БД, API | ✅ [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| 3 | Интерфейс Mini App (React + TS, RU/EN, Gram Blue Light) | ✅ [`frontend/`](frontend) |
-| 4 | Backend: FastAPI, PostgreSQL, Telethon, Stars, воркеры | ⏳ после согласования |
-| 5 | Docker Compose, пошаговый запуск | ⏳ |
-
-Интерфейс не содержит фиктивных данных: все экраны получают данные только из API
-(`/api/...`, контракт описан в `docs/ARCHITECTURE.md` §7 и `frontend/src/api/types.ts`).
-До запуска backend приложение показывает экран ошибки соединения.
-
-## Frontend — локально
-
-```bash
-cd frontend
-cp .env.example .env     # VITE_BOT_USERNAME, при необходимости VITE_API_BASE
-npm install
-npm run dev              # http://localhost:5173, /api проксируется на :8000
-npm run build            # статическая сборка в frontend/dist
+```
+ Telegram ──initData──▶ web (Caddy: статика Mini App, HTTPS)
+                         ├─ /api, /media ─▶ api (FastAPI, webhook бота, Stars)
+                         │                   │  arq-задачи через Redis
+                         │                   ▼
+                         │                checker (единственный владелец MTProto-сессий:
+                         │                ручные проверки, поиски, мониторинг, FloodWait)
+                         └─ postgres, redis
 ```
 
-Вне Telegram приложение показывает экран «Откройте @UserHuntApp»: авторизация
-возможна только с подписанным `initData`, который проверяется на сервере.
+---
+
+## Что понадобится
+
+| Что | Где взять |
+|---|---|
+| Сервер Linux с Docker (1 vCPU / 1 GB достаточно для старта) | любой VPS |
+| Домен, A-запись на IP сервера, открытые порты 80 и 443 | регистратор домена |
+| Бот и его токен | [@BotFather](https://t.me/BotFather) |
+| `api_id` и `api_hash` | https://my.telegram.org → API development tools |
+| 2–5 **служебных** Telegram-аккаунтов для проверок | отдельные номера; не используйте личный аккаунт |
+
+> Почему нужны служебные аккаунты: проверить, свободен ли username, может только обычный
+> пользовательский аккаунт (MTProto `account.checkUsername`). Боту этот метод недоступен.
+> Telegram ограничивает частоту таких проверок (FloodWait), поэтому чем больше аккаунтов,
+> тем выше пропускная способность. Текущая ёмкость видна в админ-панели.
+> У служебных аккаунтов не должно быть своего username.
+
+---
+
+## Запуск на сервере — по шагам
+
+### 1. Бот в @BotFather
+
+1. `/newbot` → задайте имя и username (например `UserHuntApp`) → сохраните **токен**.
+2. `/mybots` → ваш бот → **Bot Settings → Configure Mini App → Enable Mini App** → укажите
+   `https://<ваш-домен>`. Это включает ссылки вида `t.me/UserHuntApp?startapp=…`
+   (рефералы и «Поделиться» открывают приложение сразу).
+   *Альтернатива:* `/newapp` с коротким именем — тогда укажите его в `MINI_APP_SHORT_NAME`.
+3. Платежи Telegram Stars не требуют подключения провайдера — ничего настраивать не нужно.
+
+### 2. Код и настройки
+
+```bash
+git clone <repo> userhunt && cd userhunt/deploy
+cp .env.example .env
+```
+
+Заполните `deploy/.env`:
+
+| Переменная | Значение |
+|---|---|
+| `DOMAIN` | ваш домен, например `userhunt.example.com` |
+| `BOT_TOKEN`, `BOT_USERNAME` | из шага 1 |
+| `WEBHOOK_SECRET` | `openssl rand -hex 24` |
+| `ADMIN_IDS` | ваш Telegram ID (узнать: [@userinfobot](https://t.me/userinfobot)); через запятую, если несколько |
+| `TG_API_ID`, `TG_API_HASH` | с my.telegram.org |
+| `SESSION_ENCRYPTION_KEY` | `python3 -c "import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"` |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 24` |
+
+Все секреты остаются только на сервере, во фронтенд они не попадают.
+Если `SESSION_ENCRYPTION_KEY` потерять или сменить, служебные аккаунты придётся добавить заново.
+
+### 3. Запуск
+
+```bash
+docker compose up -d --build
+docker compose logs -f api      # ждём "webhook set to https://<домен>/api/telegram/webhook"
+```
+
+При старте API применяет миграции БД, регистрирует webhook бота и кнопку меню «UserHunt».
+Caddy сам получает HTTPS-сертификат для `DOMAIN`.
+
+### 4. Служебные аккаунты для проверок
+
+```bash
+docker compose exec checker python -m app.cli add-session
+# телефон → код из Telegram → пароль 2FA (если есть)
+```
+
+Повторите для каждого аккаунта. Сессии хранятся в БД зашифрованными, чекер подхватывает их в течение минуты.
+Список: `docker compose exec checker python -m app.cli list-sessions`.
+
+### 5. Самопроверка на живых данных
+
+```bash
+docker compose exec checker python -m app.cli selftest
+```
+
+Команда проверяет на настоящих Telegram и Fragment:
+* что парсер распознаёт страницы Fragment (`durov`, `telegram`, `crypto`);
+* что каждая MTProto-сессия отвечает: `telegram` → занят, случайное длинное имя → свободен.
+
+Если Fragment изменил вёрстку, selftest покажет `UNEXPECTED`. Тогда сайт показывает статус
+«Fragment: нет данных» (выдуманных статусов не будет), а в админке горит «Парсер Fragment: сбой».
+
+### 6. Готово
+
+Откройте бота → **Start** → кнопка **UserHunt**. Новый пользователь получает 3 бесплатных запроса.
+Админ-панель: **Профиль → Админ-панель** (для ID из `ADMIN_IDS`).
+
+### Обслуживание
+
+```bash
+git pull && docker compose up -d --build                    # обновление
+docker compose exec postgres pg_dump -U userhunt userhunt > backup.sql   # резервная копия
+docker compose exec api python -m app.cli make-admin <id>   # выдать права админа
+docker compose exec api python -m app.cli set-webhook       # перерегистрировать webhook
+docker compose logs -f checker                              # FloodWait, сессии, мониторинг
+```
+
+---
+
+## Как работают ключевые правила
+
+* **1 автопоиск = 1 запрос, 1 ручная проверка = 1 запрос.** Списание происходит в одной транзакции
+  с созданием поиска. Повторный запрос с тем же `Idempotency-Key` не списывает второй раз.
+* **Сбой не стоит пользователю запроса.** Ручная проверка, которая не получила ответа Telegram,
+  возвращает запрос автоматически. Поиск при FloodWait или рестарте продолжается с сохранённого
+  курсора без повторного списания. Если проверка недоступна больше 6 часов, поиск завершается
+  с возвратом запроса. Остановка пользователем запрос не возвращает.
+* **Оплата начисляется только по `successful_payment`** от Telegram и ровно один раз:
+  уникальный `telegram_payment_charge_id` и идемпотентный ledger. Платёж с неизвестным заказом
+  автоматически возвращается. В админке есть возврат Stars.
+* **Слоты мониторинга:** 1-й бесплатно, 2-й 50 ⭐, 3-й 75 ⭐, далее 100 ⭐. Купленные слоты вечные.
+  Цены, пакеты и бонусы меняются в админке (**Цены**).
+* **Рефералы:** +3 запроса за нового пользователя по ссылке, +5 после его первой покупки.
+
+---
+
+## Локальная разработка
+
+```bash
+# backend (нужны PostgreSQL и Redis)
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+cp ../deploy/.env.example .env   # заполните; DATABASE_URL/REDIS_URL на локальные; SET_WEBHOOK_ON_START=0
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+python -m app.workers.checker    # во втором терминале
+
+# frontend
+cd frontend && npm install && npm run dev    # http://localhost:5173, /api проксируется на :8000
+```
+
+Mini App работает только внутри Telegram, потому что без подписанного `initData` API вернёт 401.
+Для теста в Telegram нужен публичный HTTPS-адрес, например туннель на порт Vite;
+его указывают в BotFather как URL Mini App.
+
+### Тесты
+
+```bash
+cd backend
+createdb userhunt_test   # тестовая БД; переопределяется TEST_DATABASE_URL / TEST_REDIS_URL
+pytest
+```
+
+43 теста: подпись initData (сверена с эталонной реализацией aiogram), правила username,
+Rare Score, детерминированный генератор и возобновление, парсер Fragment, а также сквозные
+сценарии API на настоящих PostgreSQL и Redis с поддельными Telegram и Fragment. Сценарии
+покрывают списания и возвраты, идемпотентность, FloodWait и продолжение поиска, оплату Stars,
+рефералы, слоты, мониторинг с уведомлениями и админку.

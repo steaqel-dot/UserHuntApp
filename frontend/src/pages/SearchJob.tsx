@@ -61,8 +61,11 @@ export default function SearchJob() {
         <div className="hint mono">
           {t('job.progress', { checked: j.checked, max: j.max_checks, found: j.found, target: j.target })}
         </div>
-        {j.waiting_until && active && <Notice kind="warn">{t('job.waiting', { time: clockTime(j.waiting_until, lang) })}</Notice>}
-        {j.status === 'failed' && j.error && <Notice kind="err">{j.error}</Notice>}
+        {j.waiting_until && active && (
+          <Notice kind="warn">
+            {t(j.waiting_reason === 'flood' ? 'job.waiting' : 'job.waitingService', { time: clockTime(j.waiting_until, lang) })}
+          </Notice>
+        )}
         {active ? (
           <Button variant="danger" block loading={stop.isPending} onClick={onStop}>
             <IStop size={18} /> {t('job.stop')}

@@ -1,0 +1,14 @@
+# Builds the Mini App and serves it with Caddy (automatic HTTPS), proxying /api and /media to the API.
+FROM node:22-alpine AS build
+WORKDIR /src
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+ARG VITE_BOT_USERNAME=UserHuntApp
+ARG VITE_APP_SHORT_NAME=
+ENV VITE_BOT_USERNAME=$VITE_BOT_USERNAME VITE_APP_SHORT_NAME=$VITE_APP_SHORT_NAME
+RUN npm run build
+
+FROM caddy:2.8-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /src/dist /srv

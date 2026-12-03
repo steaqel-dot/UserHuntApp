@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.common import idem_key, page, page_params
+from app.auth.deps import active_user
+from app.db.models import Order, OrderStatus, Product, User
+from app.db.session import get_db
+from app.errors import AppError
+from app.services import payments, settings_store
+
+router = APIRouter()
+
+
+def product_dict(p: Product) -> dict:
+    return {'id': p.id, 'kind': 'requests', 'quantity': p.quantity, 'price_stars': p.price_stars}
+
+
+def order_dict(o: Order) -> dict:
+    return {
+        'id': str(o.id),
+        'kind': o.kind.value,
+        'quantity': o.quantity,
+        'price_stars': o.price_stars,
+        'status': o.status.value,
+        'created_at': o.created_at,
+        'paid_at': o.paid_at,
+    }
+
+
+@router.get('/shop')
+async def shop(u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    conf = await settings_store.get_all(db)
+    products = (await db.execute(select(Product).where(Product.active.is_(True)).order_by(Product.sort, Product.quantity))).scalars().all()
+    return {
+        'products': [product_dict(p) for p in products],
+        'next_slot_price': settings_store.slot_price(conf, u.slots_purchased),
+        'slots_total': u.monitor_slots,
+        'free_requests': conf['free_requests'],
+        'search_max_checks': conf['search_max_checks'],
+        'referral_join_bonus': conf['referral_join_bonus'],
+        'referral_purchase_bonus': conf['referral_purchase_bonus'],
+    }
+
+
+class CreateOrder(BaseModel):
+    kind: Literal['requests', 'slot']
+    product_id: int | None = None
+
+
+@router.post('/orders')
+async def create_order(body: CreateOrder, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    order = await payments.create_order(db, u, body.kind, body.product_id, key)
+    return {'order_id': str(order.id), 'invoice_link': order.invoice_link}
+
+
+@router.get('/orders')
+async def list_orders(limit: int = 100, cursor: str | None = None, u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    limit, offset = page_params(limit, cursor)
+    rows = (
+        await db.execute(
+            select(Order)
+            .where(Order.user_id == u.id, Order.status.in_([OrderStatus.paid, OrderStatus.refunded]))
+            .order_by(Order.created_at.desc())
+            .offset(offset)
+            .limit(limit + 1)
+        )
+    ).scalars().all()
+    return page([order_dict(o) for o in rows[:limit]], limit, offset, len(rows) > limit)
+
+
+@router.get('/orders/{order_id}')
+async def get_order(order_id: str, u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    try:
+        oid = uuid.UUID(order_id)
+    except ValueError as e:
+        raise AppError('NOT_FOUND', 'Order not found', status=404) from e
+    o = await db.get(Order, oid)
+    if o is None or o.user_id != u.id:
+        raise AppError('NOT_FOUND', 'Order not found', status=404)
+    return order_dict(o)

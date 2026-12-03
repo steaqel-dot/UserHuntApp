@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import logging
+import os
+from contextlib import asynccontextmanager
+
+from aiogram.types import MenuButtonWebApp, Update, WebAppInfo
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api import admin, me, monitors, search, shop, usernames
+from app.bot.handlers import build_dispatcher
+from app.bot.instance import close_bot, get_bot
+from app.config import get_settings
+from app.db import session as dbs
+from app.errors import AppError
+from app.redis import close_redis
+
+logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO'), format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+log = logging.getLogger('userhunt')
+dp = build_dispatcher()
+
+
+async def configure_bot():
+    """Registers the webhook and the menu button that opens the Mini App."""
+    s = get_settings()
+    bot = get_bot()
+    await bot.set_webhook(
+        f'{s.public_origin}/api/telegram/webhook',
+        secret_token=s.webhook_secret,
+        allowed_updates=['message', 'pre_checkout_query'],
+        drop_pending_updates=False,
+    )
+    await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text='UserHunt', web_app=WebAppInfo(url=s.public_origin)))
+    log.info('webhook set to %s/api/telegram/webhook', s.public_origin)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    s = get_settings()
+    os.makedirs(s.media_dir, exist_ok=True)
+    if os.getenv('SET_WEBHOOK_ON_START', '1') == '1':
+        try:
+            await configure_bot()
+        except Exception:  # noqa: BLE001 — API must still start; webhook can be set with the CLI
+            log.exception('failed to configure bot webhook')
+    yield
+    await close_bot()
+    await close_redis()
+    await dbs.dispose()
+
+
+app = FastAPI(title='UserHunt API', lifespan=lifespan, docs_url='/api/docs', openapi_url='/api/openapi.json')
+
+
+@app.exception_handler(AppError)
+async def app_error(_: Request, e: AppError):
+    return JSONResponse({'error': {'code': e.code, 'message': e.message, 'details': e.details}}, status_code=e.status)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, e: RequestValidationError):
+    details = [{'loc': list(x.get('loc', [])), 'msg': x.get('msg')} for x in e.errors()]
+    return JSONResponse({'error': {'code': 'VALIDATION', 'message': 'Invalid request', 'details': details}}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def unhandled(_: Request, e: Exception):
+    log.exception('unhandled error', exc_info=e)
+    return JSONResponse({'error': {'code': 'INTERNAL', 'message': 'Internal error'}}, status_code=500)
+
+
+for r in (me.router, usernames.router, search.router, monitors.router, shop.router, admin.router):
+    app.include_router(r, prefix='/api')
+
+
+@app.post('/api/telegram/webhook', include_in_schema=False)
+async def telegram_webhook(request: Request):
+    if request.headers.get('X-Telegram-Bot-Api-Secret-Token') != get_settings().webhook_secret:
+        return JSONResponse({'ok': False}, status_code=403)
+    update = Update.model_validate(await request.json(), context={'bot': get_bot()})
+    # Exceptions propagate -> HTTP 500 -> Telegram retries; payment handling is idempotent.
+    await dp.feed_update(get_bot(), update)
+    return {'ok': True}
+
+
+@app.get('/api/healthz', include_in_schema=False)
+async def healthz():
+    return {'ok': True}
+
+
+_media = get_settings().media_dir
+os.makedirs(_media, exist_ok=True)
+app.mount('/media', StaticFiles(directory=_media), name='media')

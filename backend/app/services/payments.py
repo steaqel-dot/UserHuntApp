@@ -1,0 +1,162 @@
+"""Telegram Stars payments. Credits are granted ONLY from successful_payment (docs §1.6)."""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import UTC, datetime
+
+from aiogram.types import LabeledPrice
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.bot.instance import get_bot
+from app.db.models import LedgerReason, Monitor, Order, OrderKind, OrderStatus, Product, User
+from app.db.session import sessionmaker
+from app.errors import AppError
+from app.services import billing, notifier, settings_store
+
+log = logging.getLogger(__name__)
+
+TITLES = {
+    'ru': {'requests': ('{n} запросов UserHunt', 'Пакет запросов: 1 автопоиск или 1 проверка = 1 запрос'),
+           'slot': ('Слот мониторинга UserHunt', 'Дополнительный слот мониторинга username. Навсегда.')},
+    'en': {'requests': ('{n} UserHunt requests', 'Request pack: 1 auto search or 1 manual check = 1 request'),
+           'slot': ('UserHunt monitoring slot', 'One more username monitoring slot. Forever.')},
+}
+
+
+async def create_order(db: AsyncSession, user: User, kind: str, product_id: int | None, key: str) -> Order:
+    okey = f'{user.id}:{key}'
+    existing = (await db.execute(select(Order).where(Order.idempotency_key == okey))).scalar_one_or_none()
+    if existing is not None:
+        return existing
+
+    if kind == 'requests':
+        product = await db.get(Product, product_id) if product_id else None
+        if product is None or not product.active:
+            raise AppError('NOT_FOUND', 'Product not found', status=404)
+        quantity, price = product.quantity, product.price_stars
+    elif kind == 'slot':
+        product = None
+        quantity, price = 1, settings_store.slot_price(await settings_store.get_all(db), user.slots_purchased)
+    else:
+        raise AppError('VALIDATION', 'Unknown order kind', status=422)
+
+    order = Order(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        kind=OrderKind(kind),
+        product_id=product.id if product else None,
+        quantity=quantity,
+        price_stars=price,
+        idempotency_key=okey,
+    )
+    t = TITLES.get(user.language, TITLES['en'])[kind]
+    try:
+        order.invoice_link = await get_bot().create_invoice_link(
+            title=t[0].format(n=quantity)[:32],
+            description=t[1][:255],
+            payload=str(order.id),
+            currency='XTR',  # Telegram Stars; provider_token is not used for XTR
+            prices=[LabeledPrice(label=t[0].format(n=quantity)[:32], amount=price)],
+        )
+    except Exception as e:  # noqa: BLE001
+        log.exception('createInvoiceLink failed')
+        raise AppError('PAYMENT_UNAVAILABLE', 'Telegram did not create the invoice', status=502) from e
+    db.add(order)
+    await db.commit()
+    return order
+
+
+async def validate_pre_checkout(user_id: int, payload: str, currency: str, total_amount: int) -> str | None:
+    """Returns None if the payment may proceed, else a user-facing error."""
+    try:
+        oid = uuid.UUID(payload)
+    except ValueError:
+        return 'Unknown order'
+    async with sessionmaker()() as db:
+        order = await db.get(Order, oid)
+        user = await db.get(User, user_id)
+        if order is None or order.user_id != user_id:
+            return 'Unknown order'
+        if order.status != OrderStatus.created:
+            return 'This order is already processed'
+        if user is None or user.is_blocked:
+            return 'Account blocked'
+        if currency != 'XTR' or total_amount != order.price_stars:
+            return 'Price changed, please reopen the shop'
+        if order.kind == OrderKind.slot:
+            expected = settings_store.slot_price(await settings_store.get_all(db), user.slots_purchased)
+            if expected != order.price_stars:
+                return 'Slot price changed, please reopen the shop'
+    return None
+
+
+async def on_successful_payment(user_id: int, payload: str, charge_id: str, currency: str, total_amount: int):
+    notify: list[tuple[int, str, str]] = []
+    async with sessionmaker()() as db:
+        try:
+            oid = uuid.UUID(payload)
+        except ValueError:
+            oid = None
+        order = (await db.execute(select(Order).where(Order.id == oid).with_for_update())).scalar_one_or_none() if oid else None
+        if order is None or order.user_id != user_id:
+            # Money was taken for something we cannot match: refund immediately, never keep it.
+            log.error('successful_payment for unknown order %s from %s; refunding', payload, user_id)
+            try:
+                await get_bot().refund_star_payment(user_id=user_id, telegram_payment_charge_id=charge_id)
+            except Exception:  # noqa: BLE001
+                log.exception('automatic refund failed for charge %s', charge_id)
+            return
+        if order.status == OrderStatus.paid:
+            return  # duplicate update
+        user = (await db.execute(select(User).where(User.id == user_id).with_for_update())).scalar_one()
+        prior_paid = (
+            await db.execute(select(func.count()).where(Order.user_id == user_id, Order.status == OrderStatus.paid))
+        ).scalar_one()
+        order.status = OrderStatus.paid
+        order.paid_at = datetime.now(UTC)
+        order.telegram_payment_charge_id = charge_id
+        tr = notifier.tr(user.language)
+        if order.kind == OrderKind.requests:
+            await billing.apply(db, user_id, order.quantity, LedgerReason.purchase, f'order:{order.id}', 'order', str(order.id))
+            notify.append((user_id, user.language, tr['paid_requests'].format(n=order.quantity)))
+        else:
+            user.monitor_slots += 1
+            user.slots_purchased += 1
+            notify.append((user_id, user.language, tr['paid_slot'].format(n=user.monitor_slots)))
+        if prior_paid == 0 and user.referred_by:
+            ref = await db.get(User, user.referred_by)
+            bonus = await settings_store.get(db, 'referral_purchase_bonus')
+            if ref is not None and await billing.apply(
+                db, ref.id, bonus, LedgerReason.referral_purchase, f'refbuy:{user_id}', 'user', str(user_id)
+            ):
+                notify.append((ref.id, ref.language, notifier.tr(ref.language)['ref_buy'].format(n=bonus)))
+        await db.commit()
+    for uid, lang, text in notify:
+        await notifier.send(uid, text, lang)
+
+
+async def refund(db: AsyncSession, order: Order) -> Order:
+    """Admin refund: returns Stars via refundStarPayment and takes back what was granted."""
+    if order.status != OrderStatus.paid or not order.telegram_payment_charge_id:
+        raise AppError('VALIDATION', 'Only paid orders can be refunded', status=409)
+    await get_bot().refund_star_payment(user_id=order.user_id, telegram_payment_charge_id=order.telegram_payment_charge_id)
+    user = (await db.execute(select(User).where(User.id == order.user_id).with_for_update())).scalar_one()
+    if order.kind == OrderKind.requests:
+        await billing.apply(db, user.id, -order.quantity, LedgerReason.refund, f'orderrefund:{order.id}', 'order', str(order.id), allow_partial=True)
+    else:
+        user.monitor_slots = max(1, user.monitor_slots - 1)
+        user.slots_purchased = max(0, user.slots_purchased - 1)
+        active = (
+            await db.execute(select(Monitor.id).where(Monitor.user_id == user.id, Monitor.active.is_(True)).order_by(Monitor.created_at.desc()))
+        ).scalars().all()
+        excess = active[: max(0, len(active) - user.monitor_slots)]
+        if excess:
+            await db.execute(delete(Monitor).where(Monitor.id.in_(excess)))
+    order.status = OrderStatus.refunded
+    order.refunded_at = datetime.now(UTC)
+    await db.commit()
+    await notifier.send(user.id, notifier.tr(user.language)['refunded'], user.language)
+    return order
