@@ -18,8 +18,15 @@ from telethon.tl.functions.account import CheckUsernameRequest
 
 from app.config import get_settings
 from app.services import validation
-from app.services.fragment import BUYABLE, OWNED, FragmentClient, FragmentError, FragmentInfo
+from app.services.fragment import (
+    BUYABLE,
+    OWNED,
+    FragmentClient,
+    FragmentError,
+    FragmentInfo,
+)
 from app.services.session_pool import NoSessionAvailable, SessionPool
+from app.services.tme import TmeClient
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +41,11 @@ _DEAD_ERRORS = (
 
 
 class CheckerUnavailable(Exception):
-    def __init__(self, available_at: datetime | None, reason: str = 'no MTProto session available'):
+    def __init__(
+        self,
+        available_at: datetime | None,
+        reason: str = 'no MTProto session available',
+    ):
         super().__init__(reason)
         self.available_at = available_at
 
@@ -52,13 +63,28 @@ class Outcome:
 
 
 class Checker:
-    def __init__(self, pool: SessionPool, fragment: FragmentClient, redis=None):
+    def __init__(
+        self,
+        pool: SessionPool,
+        fragment: FragmentClient,
+        redis=None,
+        tme: TmeClient | None = None,
+    ):
         self.pool = pool
         self.fragment = fragment
         self.redis = redis
+        self.tme = tme
         self.s = get_settings()
 
-    async def check(self, username: str, priority: int, *, with_fragment: bool, max_wait: float) -> Outcome:
+    async def check(
+        self,
+        username: str,
+        priority: int,
+        *,
+        with_fragment: bool,
+        max_wait: float,
+        prefilter: bool = False,
+    ) -> Outcome:
         u = validation.normalize(username)
         if validation.issue(u):
             return Outcome(u, 'invalid', 'local', error_code=f'LOCAL_{validation.issue(u).upper()}')
@@ -71,6 +97,9 @@ class Checker:
 
         if validation.collectible_only(u):
             out = await self._fragment_only(u)
+        elif prefilter and self.tme is not None and await self.tme.taken(u):
+            # the public page shows a real profile/channel/bot: certainly taken, no account call spent
+            out = Outcome(u, 'taken', 'tme')
         else:
             out = await self._mtproto(u, priority, with_fragment, max_wait)
 

@@ -45,7 +45,13 @@ from app.services import billing, notifier, records
 from app.services.checker import Checker, CheckerUnavailable
 from app.services.fragment import FragmentClient
 from app.services.generator import Spec, resume
-from app.services.session_pool import PRIORITY_MANUAL, PRIORITY_MONITOR, PRIORITY_SEARCH, SessionPool
+from app.services.session_pool import (
+    PRIORITY_MANUAL,
+    PRIORITY_MONITOR,
+    PRIORITY_SEARCH,
+    SessionPool,
+)
+from app.services.tme import TmeClient
 
 log = logging.getLogger('userhunt.checker')
 
@@ -54,6 +60,7 @@ class State:
     pool: SessionPool
     checker: Checker
     fragment: FragmentClient
+    tme: TmeClient
 
 
 S = State()
@@ -68,7 +75,10 @@ async def manual_check(ctx, username: str) -> dict:
     try:
         out = await S.checker.check(username, PRIORITY_MANUAL, with_fragment=True, max_wait=30)
     except CheckerUnavailable as e:
-        return {'check_id': None, 'available_at': e.available_at.isoformat() if e.available_at else None}
+        return {
+            'check_id': None,
+            'available_at': e.available_at.isoformat() if e.available_at else None,
+        }
     async with sessionmaker()() as db:
         chk = await records.record(db, out)
         await db.commit()
@@ -93,7 +103,15 @@ async def _fail_and_refund(db, job: SearchJob, reason: str):
     job.error = reason
     job.finished_at = _now()
     job.waiting_until = None
-    await billing.apply(db, job.user_id, 1, LedgerReason.refund, f'refund:search:{job.id}', 'search', str(job.id))
+    await billing.apply(
+        db,
+        job.user_id,
+        1,
+        LedgerReason.refund,
+        f'refund:search:{job.id}',
+        'search',
+        str(job.id),
+    )
 
 
 async def run_search(ctx, job_id: str):
@@ -129,65 +147,103 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
         consecutive_errors = 0
         max_cursor = job.max_checks * 40
 
-        while True:
+        exhausted = False
+        while not exhausted:
             await db.refresh(job)
             if job.status != JobStatus.running:
                 return  # cancelled by the user
             if job.found >= job.target or job.checked >= job.max_checks or job.cursor >= max_cursor:
                 break
-            u = next(stream, None)
-            if u is None:
-                break  # search space exhausted
 
-            known = await db.get(UsernameState, u)
-            if known and known.last_status in SKIP_KNOWN and known.checked_at > _now() - SKIP_KNOWN_FOR:
-                job.cursor += 1  # skip without spending a Telegram call
-                if job.cursor % 25 == 0:
-                    job.heartbeat_at = _now()
-                    await db.commit()
+            # Take the next batch of names that really need a check; recently seen taken names are skipped free.
+            # Every name keeps its stream position so a pause resumes exactly at the first unchecked one.
+            batch: list[tuple[str, int]] = []
+            pos = job.cursor
+            want = min(s.search_parallel, job.max_checks - job.checked)
+            while len(batch) < want and pos < max_cursor:
+                u = next(stream, None)
+                if u is None:
+                    exhausted = True  # search space exhausted
+                    break
+                pos += 1
+                known = await db.get(UsernameState, u)
+                if known and known.last_status in SKIP_KNOWN and known.checked_at > _now() - SKIP_KNOWN_FOR:
+                    continue  # skip without spending a Telegram call
+                batch.append((u, pos - 1))
+            if not batch:
+                job.cursor = pos
+                job.heartbeat_at = _now()
+                await db.commit()
+                if pos >= max_cursor:
+                    break
                 continue
 
-            try:
-                out = await S.checker.check(u, PRIORITY_SEARCH, with_fragment=False, max_wait=45)
-            except CheckerUnavailable as e:
+            # Check the batch in parallel: the pool spreads the calls over all live accounts.
+            outs = await asyncio.gather(
+                *(
+                    S.checker.check(
+                        u,
+                        PRIORITY_SEARCH,
+                        with_fragment=False,
+                        max_wait=45,
+                        prefilter=True,
+                    )
+                    for u, _ in batch
+                ),
+                return_exceptions=True,
+            )
+            unavailable: CheckerUnavailable | None = None
+            job.cursor = pos
+            for (u, at), out in zip(batch, outs, strict=True):
+                if isinstance(out, CheckerUnavailable):
+                    # stop here: this name and the rest of the batch are checked again after the pause
+                    unavailable = out
+                    job.cursor = at
+                    break
+                if isinstance(out, BaseException):
+                    raise out
+                consecutive_errors = consecutive_errors + 1 if out.status == 'error' else 0
+                chk = await records.record(db, out)
+                job.checked += 1
+                job.heartbeat_at = _now()
+                if out.status != 'error':
+                    job.last_progress_at = _now()
+                if is_found(out.status, category) and job.found < job.target:
+                    db.add(
+                        SearchResult(
+                            job_id=job.id,
+                            position=job.found,
+                            username=u,
+                            check_id=chk.id,
+                        )
+                    )
+                    job.found += 1
+                try:
+                    key = f'job:{job.id}:recent'
+                    await redis.lpush(key, json.dumps([u, out.status]))
+                    await redis.ltrim(key, 0, RECENT_KEEP - 1)
+                    await redis.expire(key, 3600)
+                except Exception:  # noqa: BLE001 — cosmetic only
+                    pass
+            await db.commit()
+            await redis.expire(lock_key, 120)
+
+            if unavailable is not None:
                 # FloodWait on every session or no sessions: pause; maintenance resumes at waiting_until.
-                job.waiting_until = e.available_at or (_now() + timedelta(minutes=5))
-                job.waiting_reason = 'flood' if e.available_at else 'no_sessions'
+                # Names of this batch that were not checked are picked up again on resume (cursor not advanced).
+                job.waiting_until = unavailable.available_at or (_now() + timedelta(minutes=5))
+                job.waiting_reason = 'flood' if unavailable.available_at else 'no_sessions'
                 job.heartbeat_at = _now()
                 if _now() - (job.last_progress_at or job.created_at) > timedelta(hours=s.search_fail_after_hours):
                     await _fail_and_refund(db, job, 'Checker unavailable for too long; request refunded')
                 await db.commit()
                 return
-
-            if out.status == 'error':
-                consecutive_errors += 1
-                if consecutive_errors >= 10:
-                    job.waiting_until = _now() + timedelta(minutes=5)
-                    job.waiting_reason = 'errors'
-                    job.heartbeat_at = _now()
-                    await db.commit()
-                    return
-            else:
-                consecutive_errors = 0
-
-            chk = await records.record(db, out)
-            job.cursor += 1
-            job.checked += 1
-            job.heartbeat_at = _now()
-            if out.status != 'error':
-                job.last_progress_at = _now()
-            if is_found(out.status, category):
-                db.add(SearchResult(job_id=job.id, position=job.found, username=u, check_id=chk.id))
-                job.found += 1
-            await db.commit()
-            await redis.expire(lock_key, 120)
-            try:
-                key = f'job:{job.id}:recent'
-                await redis.lpush(key, json.dumps([u, out.status]))
-                await redis.ltrim(key, 0, RECENT_KEEP - 1)
-                await redis.expire(key, 3600)
-            except Exception:  # noqa: BLE001 — cosmetic only
-                pass
+            if consecutive_errors >= 10:
+                job.waiting_until = _now() + timedelta(minutes=5)
+                job.waiting_reason = 'errors'
+                job.heartbeat_at = _now()
+                await db.commit()
+                return
 
         await db.refresh(job)
         if job.status == JobStatus.running:
@@ -210,14 +266,14 @@ async def monitor_once(limit: int = 200) -> int:
     s = get_settings()
     async with sessionmaker()() as db:
         due = (
-            await db.execute(
-                select(Monitor.username)
-                .where(Monitor.active.is_(True), Monitor.next_check_at <= _now())
-                .group_by(Monitor.username)
-                .order_by(sa_func.min(Monitor.next_check_at))
-                .limit(limit)
+            (
+                await db.execute(
+                    select(Monitor.username).where(Monitor.active.is_(True), Monitor.next_check_at <= _now()).group_by(Monitor.username).order_by(sa_func.min(Monitor.next_check_at)).limit(limit)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     if not due:
         return 0
     sem = asyncio.Semaphore(4)
@@ -244,47 +300,53 @@ async def _apply_monitor_result(username: str, out, interval: int):
     notify: list[tuple[int, str, str]] = []
     async with sessionmaker()() as db:
         if out.status == 'error':
-            await db.execute(
-                update(Monitor).where(Monitor.username == username, Monitor.active.is_(True)).values(next_check_at=_now() + timedelta(seconds=60))
-            )
+            await db.execute(update(Monitor).where(Monitor.username == username, Monitor.active.is_(True)).values(next_check_at=_now() + timedelta(seconds=60)))
             await records.record(db, out)
             await db.commit()
             return
         await records.record(db, out)
         new_status = UStatus(out.status)
         new_price = _price(out.fragment)
-        rows = (
-            await db.execute(
-                select(Monitor, User).join(User, User.id == Monitor.user_id).where(Monitor.username == username, Monitor.active.is_(True)).with_for_update(of=Monitor)
-            )
-        ).all()
+        rows = (await db.execute(select(Monitor, User).join(User, User.id == Monitor.user_id).where(Monitor.username == username, Monitor.active.is_(True)).with_for_update(of=Monitor))).all()
         for m, user in rows:
             old_status, old_price = m.last_status, m.last_price_ton
             status_to_store = new_status
             # "Fragment: no data" is not a real change — keep the last confirmed status
-            if new_status == UStatus.fragment_unknown and old_status in (UStatus.fragment_available, UStatus.fragment_sold):
+            if new_status == UStatus.fragment_unknown and old_status in (
+                UStatus.fragment_available,
+                UStatus.fragment_sold,
+            ):
                 status_to_store = old_status
             changed = old_status is not None and status_to_store != old_status
-            price_changed = (
-                not changed
-                and status_to_store == UStatus.fragment_available
-                and old_price is not None
-                and new_price is not None
-                and new_price != old_price
-            )
+            price_changed = not changed and status_to_store == UStatus.fragment_available and old_price is not None and new_price is not None and new_price != old_price
             m.last_status = status_to_store
             m.last_price_ton = new_price if new_price is not None else (old_price if status_to_store == old_status else None)
             m.last_checked_at = _now()
             m.next_check_at = _now() + timedelta(seconds=interval)
             if changed or price_changed:
-                ev = MonitorEvent(monitor_id=m.id, old_status=old_status.value if old_status else None, new_status=status_to_store.value)
+                ev = MonitorEvent(
+                    monitor_id=m.id,
+                    old_status=old_status.value if old_status else None,
+                    new_status=status_to_store.value,
+                )
                 db.add(ev)
                 tr = notifier.tr(user.language)
                 if changed:
-                    text = tr['change'].format(u=username, old=tr['status'].get(old_status.value if old_status else None, ''), new=tr['status'].get(status_to_store.value, status_to_store.value))
+                    text = tr['change'].format(
+                        u=username,
+                        old=tr['status'].get(old_status.value if old_status else None, ''),
+                        new=tr['status'].get(status_to_store.value, status_to_store.value),
+                    )
                 else:
-                    text = tr['price'].format(u=username, old=f'{old_price:,.0f}'.replace(',', ' '), new=f'{new_price:,.0f}'.replace(',', ' '))
-                good = changed and status_to_store in (UStatus.free, UStatus.fragment_available)
+                    text = tr['price'].format(
+                        u=username,
+                        old=f'{old_price:,.0f}'.replace(',', ' '),
+                        new=f'{new_price:,.0f}'.replace(',', ' '),
+                    )
+                good = changed and status_to_store in (
+                    UStatus.free,
+                    UStatus.fragment_available,
+                )
                 if user.can_notify and not user.is_blocked:
                     notify.append((user.id, user.language, text, good))
         await db.commit()
@@ -295,7 +357,14 @@ async def _apply_monitor_result(username: str, out, interval: int):
             if lang not in images:
                 images[lang] = await _card_png(username, uid, lang)
             photo = images[lang]
-        await notifier.send(uid, text, lang, f'u_{username}', effect='party' if good else None, photo=photo)
+        await notifier.send(
+            uid,
+            text,
+            lang,
+            f'u_{username}',
+            effect='party' if good else None,
+            photo=photo,
+        )
 
 
 async def _card_png(username: str, user_id: int, lang: str) -> bytes | None:
@@ -332,29 +401,51 @@ async def maintenance_once():
     live = S.pool.live()
     await redis.set(
         'checker:stats',
-        json.dumps({'ts': time.time(), 'capacity_per_hour': S.pool.capacity_per_hour(), 'live_sessions': len(live)}),
+        json.dumps(
+            {
+                'ts': time.time(),
+                'capacity_per_hour': S.pool.capacity_per_hour(),
+                'live_sessions': len(live),
+            }
+        ),
         ex=300,
     )
     t = _now()
     async with sessionmaker()() as db:
         jobs = (
-            await db.execute(
-                select(SearchJob).where(
-                    SearchJob.status.in_([JobStatus.queued, JobStatus.running]),
-                    or_(
-                        and_(SearchJob.waiting_until.is_(None), or_(SearchJob.heartbeat_at.is_(None), SearchJob.heartbeat_at < t - timedelta(minutes=2)), SearchJob.created_at < t - timedelta(seconds=20)),
-                        SearchJob.waiting_until <= t,
-                    ),
+            (
+                await db.execute(
+                    select(SearchJob).where(
+                        SearchJob.status.in_([JobStatus.queued, JobStatus.running]),
+                        or_(
+                            and_(
+                                SearchJob.waiting_until.is_(None),
+                                or_(
+                                    SearchJob.heartbeat_at.is_(None),
+                                    SearchJob.heartbeat_at < t - timedelta(minutes=2),
+                                ),
+                                SearchJob.created_at < t - timedelta(seconds=20),
+                            ),
+                            SearchJob.waiting_until <= t,
+                        ),
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for job in jobs:
             if t - (job.last_progress_at or job.created_at) > timedelta(hours=s.search_fail_after_hours):
                 await _fail_and_refund(db, job, 'Checker unavailable for too long; request refunded')
                 continue
             if await redis.exists(f'searchlock:{job.id}'):
                 continue
-            await redis.enqueue_job('run_search', str(job.id), _queue_name=QUEUE_SLOW, _job_id=f'search:{job.id}:{uuid.uuid4().hex[:6]}')
+            await redis.enqueue_job(
+                'run_search',
+                str(job.id),
+                _queue_name=QUEUE_SLOW,
+                _job_id=f'search:{job.id}:{uuid.uuid4().hex[:6]}',
+            )
         await db.commit()
 
 
@@ -371,7 +462,10 @@ async def maintenance_loop():
 
 # ---------------------------------------------------------------- entrypoint
 async def main():
-    logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO'), format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+    logging.basicConfig(
+        level=os.getenv('LOG_LEVEL', 'INFO'),
+        format='%(asctime)s %(levelname)s %(name)s: %(message)s',
+    )
     s = get_settings()
     if not s.tg_api_id or not s.tg_api_hash:
         raise SystemExit('TG_API_ID / TG_API_HASH are required for the checker (my.telegram.org)')
@@ -384,7 +478,8 @@ async def main():
     if not S.pool.live():
         log.warning('No live MTProto sessions. Add one: python -m app.cli add-session')
     S.fragment = FragmentClient(redis)
-    S.checker = Checker(S.pool, S.fragment, redis)
+    S.tme = TmeClient()
+    S.checker = Checker(S.pool, S.fragment, redis, S.tme)
 
     fast = Worker(
         functions=[func(manual_check, name='manual_check', timeout=90, keep_result=120)],
@@ -421,6 +516,7 @@ async def main():
     await fast.close()
     await slow.close()
     await S.fragment.close()
+    await S.tme.close()
     await S.pool.close()
 
 

@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     # --- checker tuning (see docs/ARCHITECTURE.md §3) ---
     session_min_interval: float = 4.0  # seconds between two calls on one MTProto session
     session_daily_cap: int = 400  # checks per session per day
+    search_parallel: int = 6  # names one auto search checks at the same time
     check_cache_ttl: int = 60
     fragment_cache_ttl: int = 600
     fragment_timeout: float = 10.0
@@ -76,7 +77,7 @@ class Settings(BaseSettings):
         # Render/Heroku-style URLs (postgres://, postgresql://) -> SQLAlchemy asyncpg driver
         for prefix in ('postgres://', 'postgresql://'):
             if v.startswith(prefix):
-                return 'postgresql+asyncpg://' + v[len(prefix):]
+                return 'postgresql+asyncpg://' + v[len(prefix) :]
         return v
 
     @property

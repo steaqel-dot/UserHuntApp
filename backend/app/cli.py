@@ -1,12 +1,12 @@
 """Server-side admin commands.
 
-  python -m app.cli gen-key                 # SESSION_ENCRYPTION_KEY value
-  python -m app.cli add-session             # log a service Telegram account in (phone, code, 2FA)
-  python -m app.cli list-sessions
-  python -m app.cli remove-session <id>
-  python -m app.cli make-admin <telegram_id>
-  python -m app.cli set-webhook             # (re)register webhook + menu button
-  python -m app.cli selftest                # live check of MTProto sessions and Fragment parser
+python -m app.cli gen-key                 # SESSION_ENCRYPTION_KEY value
+python -m app.cli add-session             # log a service Telegram account in (phone, code, 2FA)
+python -m app.cli list-sessions
+python -m app.cli remove-session <id>
+python -m app.cli make-admin <telegram_id>
+python -m app.cli set-webhook             # (re)register webhook + menu button
+python -m app.cli selftest                # live check of MTProto sessions and Fragment parser
 """
 
 from __future__ import annotations
@@ -121,6 +121,21 @@ async def selftest():
             ok = False
             print(f'  {name:10} -> ERROR {e!r}')
 
+    print('— t.me pre-filter —')
+    from app.services.tme import TmeClient
+
+    tme = TmeClient()
+    for name, expect in (
+        ('durov', True),
+        ('telegram', True),
+        ('uh' + secrets.token_hex(10), None),
+    ):
+        got = await tme.taken(name)
+        good = got is expect
+        ok &= good
+        print(f'  {name:24} -> {"taken" if got else "unknown"}  {"OK" if good else "UNEXPECTED (t.me markup changed?)"}')
+    await tme.close()
+
     print('— MTProto —')
     pool = SessionPool()
     await pool.reload(force=True)
@@ -130,7 +145,10 @@ async def selftest():
     else:
         checker = Checker(pool, frag, redis=None)
         random_name = 'uh' + secrets.token_hex(10)
-        for name, expect in (('telegram', {'taken', 'fragment_sold'}), (random_name, {'free'})):
+        for name, expect in (
+            ('telegram', {'taken', 'fragment_sold'}),
+            (random_name, {'free'}),
+        ):
             try:
                 out = await checker.check(name, PRIORITY_MANUAL, with_fragment=False, max_wait=30)
                 good = out.status in expect

@@ -96,7 +96,16 @@ async def test_search_resumes_without_recharge(http, checker_env):
     client, pool, w = checker_env['client'], checker_env['pool'], checker_env['w']
     uid = 4001
     await me(http, uid)
-    body = {'mode': 'auto', 'filters': {'length_min': 6, 'length_max': 7, 'chars': 'letters', 'category': 'regular'}, 'target': 3}
+    body = {
+        'mode': 'auto',
+        'filters': {
+            'length_min': 6,
+            'length_max': 7,
+            'chars': 'letters',
+            'category': 'regular',
+        },
+        'target': 3,
+    }
     h = {**auth(uid), **key()}
     job = (await http.post('/api/search', json=body, headers=h)).json()
     again = (await http.post('/api/search', json=body, headers=h)).json()
@@ -150,7 +159,12 @@ async def test_search_stop_and_fail_refund(http, checker_env):
     w = checker_env['w']
     uid = 4002
     await me(http, uid)
-    body = {'mode': 'generator', 'pattern': 'pronounceable', 'filters': {'length_min': 5, 'length_max': 6}, 'target': 5}
+    body = {
+        'mode': 'generator',
+        'pattern': 'pronounceable',
+        'filters': {'length_min': 5, 'length_max': 6},
+        'target': 5,
+    }
     job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
     stopped = (await http.post(f'/api/search/{job["id"]}/stop', headers=auth(uid))).json()
     assert stopped['status'] == 'cancelled'
@@ -170,7 +184,14 @@ async def test_search_stop_and_fail_refund(http, checker_env):
     assert st['status'] == 'failed'
     assert (await me(http, uid))['balance'] == 2  # refunded
 
-    r = await http.post('/api/search', json={**body, 'filters': {'length_min': 5, 'length_max': 5, 'starts_with': 'abcdef'}}, headers={**auth(uid), **key()})
+    r = await http.post(
+        '/api/search',
+        json={
+            **body,
+            'filters': {'length_min': 5, 'length_max': 5, 'starts_with': 'abcdef'},
+        },
+        headers={**auth(uid), **key()},
+    )
     assert r.status_code == 422
 
 
@@ -181,10 +202,22 @@ async def test_payments_and_slots(http, fake_bot):
     uid = 5002
     await http.get('/api/me', headers=auth(uid, start_param=f'ref_{ref["referral_code"]}'))
     shop = (await http.get('/api/shop', headers=auth(uid))).json()
-    assert [(p['quantity'], p['price_stars']) for p in shop['products']] == [(10, 50), (25, 100), (50, 175), (100, 300), (250, 650)]
+    assert [(p['quantity'], p['price_stars']) for p in shop['products']] == [
+        (10, 50),
+        (25, 100),
+        (50, 175),
+        (100, 300),
+        (250, 650),
+    ]
     assert shop['next_slot_price'] == 50 and shop['free_requests'] == 3
 
-    o = (await http.post('/api/orders', json={'kind': 'requests', 'product_id': shop['products'][0]['id']}, headers={**auth(uid), **key()})).json()
+    o = (
+        await http.post(
+            '/api/orders',
+            json={'kind': 'requests', 'product_id': shop['products'][0]['id']},
+            headers={**auth(uid), **key()},
+        )
+    ).json()
     inv = fake_bot.invoices[-1]
     assert inv['currency'] == 'XTR' and inv['prices'][0].amount == 50 and inv['payload'] == o['order_id']
     # nothing is credited before Telegram confirms the payment
@@ -210,7 +243,7 @@ async def test_payments_and_slots(http, fake_bot):
 
     # unknown payment payload -> automatic refund, nothing credited
     await payments.on_successful_payment(uid, str(uuid.uuid4()), 'charge-x', 'XTR', 50)
-    assert ('charge-x' in [c for _, c in fake_bot.refunds])
+    assert 'charge-x' in [c for _, c in fake_bot.refunds]
 
     # admin refund of the requests order takes the requests back
     r = await http.post(f'/api/admin/payments/{o["order_id"]}/refund', headers=auth(ADMIN))
@@ -224,7 +257,11 @@ async def test_monitoring_notifies_on_change(http, checker_env, fake_bot):
     client, w = checker_env['client'], checker_env['w']
     uid = 6001
     await me(http, uid)
-    r = await http.post('/api/monitors', json={'usernames': ['watchme', 'second', '1bad']}, headers=auth(uid))
+    r = await http.post(
+        '/api/monitors',
+        json={'usernames': ['watchme', 'second', '1bad']},
+        headers=auth(uid),
+    )
     body = r.json()
     assert body['added'] == ['watchme']
     assert {s['reason'] for s in body['skipped']} == {'no_slots', 'invalid'}
@@ -330,11 +367,27 @@ async def test_admin_grant_by_username(http, fake_bot):
     assert d['replay'] is True and d['user']['balance'] == 13
     # by ID, negative amount is clamped to the balance, no notification
     sent = len(fake_bot.sent)
-    d = (await http.post('/api/admin/grant', json={'user': str(uid), 'amount': -100}, headers=auth(ADMIN))).json()
+    d = (
+        await http.post(
+            '/api/admin/grant',
+            json={'user': str(uid), 'amount': -100},
+            headers=auth(ADMIN),
+        )
+    ).json()
     assert d['applied'] == -13 and d['user']['balance'] == 0 and len(fake_bot.sent) == sent
-    r = await http.post('/api/admin/grant', json={'user': 'nobody_here', 'amount': 5}, headers=auth(ADMIN))
+    r = await http.post(
+        '/api/admin/grant',
+        json={'user': 'nobody_here', 'amount': 5},
+        headers=auth(ADMIN),
+    )
     assert r.status_code == 404 and r.json()['error']['code'] == 'USER_NOT_FOUND'
-    assert (await http.post('/api/admin/grant', json={'user': 'lucky_user', 'amount': 0}, headers=auth(ADMIN))).status_code == 422
+    assert (
+        await http.post(
+            '/api/admin/grant',
+            json={'user': 'lucky_user', 'amount': 0},
+            headers=auth(ADMIN),
+        )
+    ).status_code == 422
 
 
 async def test_webhook_secret(http):
@@ -345,7 +398,11 @@ async def test_webhook_secret(http):
     token = get_settings().webhook_token
     assert re.fullmatch(r'[0-9a-f]{64}', token)
     raw = get_settings().webhook_secret
-    r = await http.post('/api/telegram/webhook', json={'update_id': 1}, headers={'X-Telegram-Bot-Api-Secret-Token': raw})
+    r = await http.post(
+        '/api/telegram/webhook',
+        json={'update_id': 1},
+        headers={'X-Telegram-Bot-Api-Secret-Token': raw},
+    )
     assert r.status_code == 403  # Telegram sends the derived token, not the raw secret
 
 
@@ -358,12 +415,21 @@ async def _redis():
 async def test_cors_for_github_pages(http):
     r = await http.options(
         '/api/me',
-        headers={'Origin': 'https://someone.github.io', 'Access-Control-Request-Method': 'GET',
-                 'Access-Control-Request-Headers': 'authorization,idempotency-key'},
+        headers={
+            'Origin': 'https://someone.github.io',
+            'Access-Control-Request-Method': 'GET',
+            'Access-Control-Request-Headers': 'authorization,idempotency-key',
+        },
     )
     assert r.status_code == 200
     assert r.headers['access-control-allow-origin'] == 'https://someone.github.io'
-    r = await http.options('/api/me', headers={'Origin': 'https://evil.example', 'Access-Control-Request-Method': 'GET'})
+    r = await http.options(
+        '/api/me',
+        headers={
+            'Origin': 'https://evil.example',
+            'Access-Control-Request-Method': 'GET',
+        },
+    )
     assert 'access-control-allow-origin' not in r.headers
 
 
@@ -419,8 +485,18 @@ async def test_admin_adds_checker_account(http, monkeypatch):
     assert session_login._norm_phone('8 (999) 123-45-67') == '+79991234567'
     assert session_login._norm_phone('+44 7911 123456') == '+447911123456'
 
-    assert (await http.post('/api/admin/sessions/login', json={'phone': '+7 999 123-45-67'}, headers=auth(8201))).status_code == 403
-    r = await http.post('/api/admin/sessions/login', json={'phone': '+7 999 123-45-67'}, headers=auth(ADMIN))
+    assert (
+        await http.post(
+            '/api/admin/sessions/login',
+            json={'phone': '+7 999 123-45-67'},
+            headers=auth(8201),
+        )
+    ).status_code == 403
+    r = await http.post(
+        '/api/admin/sessions/login',
+        json={'phone': '+7 999 123-45-67'},
+        headers=auth(ADMIN),
+    )
     assert r.status_code == 200, r.text
     flow = r.json()['flow_id']
     assert calls[-1] == ('send', '+79991234567') and r.json()['next'] == 'code'
@@ -447,3 +523,47 @@ async def test_admin_adds_checker_account(http, monkeypatch):
     assert (await http.post(url, json={'password': 'secret'}, headers=auth(ADMIN))).json()['error']['code'] == 'LOGIN_EXPIRED'
     assert (await http.delete(f'/api/admin/sessions/{d["session_id"]}', headers=auth(ADMIN))).status_code == 204
     assert (await http.delete(f'/api/admin/sessions/{d["session_id"]}', headers=auth(ADMIN))).status_code == 404
+
+
+async def test_search_prefilter_skips_account_calls(http, checker_env):
+    """Names the public t.me page shows as taken never reach an account; results still come from MTProto."""
+    client, w = checker_env['client'], checker_env['w']
+    uid = 4003
+    await me(http, uid)
+
+    class FakeTme:
+        hits: list[str] = []
+
+        async def taken(self, u):
+            if len(u) % 2 == 0:
+                self.hits.append(u)
+                return True
+            return None
+
+    w.S.checker.tme = FakeTme()
+    try:
+        body = {
+            'mode': 'auto',
+            'filters': {
+                'length_min': 7,
+                'length_max': 8,
+                'chars': 'letters',
+                'category': 'regular',
+            },
+            'target': 3,
+        }
+        job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
+        before = len(client.calls)
+        await w._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:test')
+    finally:
+        w.S.checker.tme = None
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    assert st['status'] == 'done' and st['found'] == 3
+    assert all(len(c['username']) % 2 == 1 and c['status'] == 'free' for c in st['results'])
+    called = client.calls[before:]
+    assert FakeTme.hits and not set(FakeTme.hits) & set(called)
+    async with sessionmaker()() as db:
+        from app.db.models import Check
+
+        n = (await db.execute(select(func.count()).where(Check.source == 'tme'))).scalar_one()
+    assert n == len(FakeTme.hits)

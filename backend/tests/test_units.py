@@ -22,7 +22,13 @@ def _raw(fields):
 
 # ---------------- initData
 def test_init_data_valid():
-    raw = _raw({'auth_date': str(int(time.time())), 'user': '{"id":42,"first_name":"A"}', 'start_param': 'ref_x'})
+    raw = _raw(
+        {
+            'auth_date': str(int(time.time())),
+            'user': '{"id":42,"first_name":"A"}',
+            'start_param': 'ref_x',
+        }
+    )
     d = validate(raw, TOKEN, 3600)
     assert d.user.id == 42 and d.start_param == 'ref_x'
 
@@ -41,7 +47,13 @@ def test_init_data_tampered_and_expired():
 def test_init_data_matches_aiogram_reference():
     from aiogram.utils.web_app import check_webapp_signature
 
-    raw = _raw({'auth_date': str(int(time.time())), 'user': '{"id":7,"first_name":"Б"}', 'signature': 'abc'})
+    raw = _raw(
+        {
+            'auth_date': str(int(time.time())),
+            'user': '{"id":7,"first_name":"Б"}',
+            'signature': 'abc',
+        }
+    )
     assert check_webapp_signature(TOKEN, raw)
     assert validate(raw, TOKEN, 3600).user.first_name == 'Б'
 
@@ -49,7 +61,16 @@ def test_init_data_matches_aiogram_reference():
 # ---------------- validation
 @pytest.mark.parametrize(
     'u,issue',
-    [('durov', None), ('abcd', None), ('abc', 'short'), ('1abcde', 'start'), ('abcde_', 'end'), ('ab__cd', 'double'), ('abc-de', 'chars'), ('a' * 33, 'long')],
+    [
+        ('durov', None),
+        ('abcd', None),
+        ('abc', 'short'),
+        ('1abcde', 'start'),
+        ('abcde_', 'end'),
+        ('ab__cd', 'double'),
+        ('abc-de', 'chars'),
+        ('a' * 33, 'long'),
+    ],
 )
 def test_validation(u, issue):
     assert validation.issue(u) == issue
@@ -62,7 +83,13 @@ def test_normalize():
 
 # ---------------- rare score
 def test_rare_score_bounds_and_order():
-    for u in ['abcd', 'durov', 'a1b2c3d4e5', 'x_y_z_w_q', 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz']:
+    for u in [
+        'abcd',
+        'durov',
+        'a1b2c3d4e5',
+        'x_y_z_w_q',
+        'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz',
+    ]:
         assert 1 <= rare_score(u) <= 100
     assert rare_score('apple') > rare_score('xqzjw')
     assert rare_score('aaaaa') > rare_score('aqzpw')
@@ -76,7 +103,17 @@ def test_rare_score_bounds_and_order():
     [
         ({'length_min': 5, 'length_max': 6}, 'auto', None),
         ({'length_min': 5, 'length_max': 8, 'chars': 'digits'}, 'auto', None),
-        ({'length_min': 6, 'length_max': 7, 'chars': 'mixed', 'starts_with': 'ab', 'ends_with': 'x'}, 'auto', None),
+        (
+            {
+                'length_min': 6,
+                'length_max': 7,
+                'chars': 'mixed',
+                'starts_with': 'ab',
+                'ends_with': 'x',
+            },
+            'auto',
+            None,
+        ),
         ({'length_min': 5, 'length_max': 8, 'allow_underscore': True}, 'auto', None),
         ({'length_min': 4, 'length_max': 5, 'category': 'collectible'}, 'auto', None),
         ({'length_min': 5, 'length_max': 9, 'contains': 'cat'}, 'generator', 'word'),
@@ -142,7 +179,10 @@ def test_fragment_unrecognised_markup_is_not_guessed():
     with pytest.raises(FragmentParseError):
         parse_lot_page('<html><body><h1>Something new</h1></body></html>', 'crypto')
     with pytest.raises(FragmentParseError):
-        parse_lot_page(LOT.format(u='other', cls='tm-status-avail', text='Available', price='1'), 'crypto')
+        parse_lot_page(
+            LOT.format(u='other', cls='tm-status-avail', text='Available', price='1'),
+            'crypto',
+        )
 
 
 def test_fragment_search_page():
@@ -153,3 +193,34 @@ def test_fragment_search_page():
     assert parse_search_page(html, 'abcd').status == 'for_sale'
     assert parse_search_page(html, 'abcd').price_ton == '1234'
     assert parse_search_page(html, 'zzzz').status == 'unavailable'
+
+
+async def test_tme_prefilter_only_ever_says_taken():
+    import httpx
+
+    from app.services.tme import TmeClient, is_taken_page
+
+    taken = '<div class="tgme_page"><div class="tgme_page_title" dir="auto"><span dir="auto">Pavel Durov</span></div><div class="tgme_page_extra">@durov</div></div>'
+    empty = '<div class="tgme_page"><div class="tgme_page_description">If you have <strong>Telegram</strong>, you can contact <a>@nobody</a> right away.</div></div>'
+    assert is_taken_page(taken) is True
+    assert is_taken_page(empty) is False
+    assert is_taken_page('<div class="tgme_page_title"> </div>') is False
+
+    pages = {
+        '/durov': (200, taken),
+        '/nobody': (200, empty),
+        '/limited': (429, ''),
+        '/broken': (500, ''),
+    }
+
+    def handler(req: httpx.Request):
+        code, body = pages[req.url.path]
+        return httpx.Response(code, text=body)
+
+    t = TmeClient(client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    assert await t.taken('durov') is True
+    assert await t.taken('nobody') is None  # unknown -> goes to MTProto, never "free"
+    assert await t.taken('broken') is None
+    assert await t.taken('limited') is None
+    assert t.paused and await t.taken('durov') is None  # backs off after a rate limit
+    await t.close()
