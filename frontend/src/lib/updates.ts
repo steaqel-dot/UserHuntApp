@@ -30,7 +30,7 @@ async function check() {
 }
 
 export function watchForUpdates() {
-  if (!import.meta.env.PROD) return;
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'demo') return;
   void check();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void check();
