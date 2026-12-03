@@ -599,3 +599,27 @@ async def test_search_depth_is_priced(http):
     await http.post(f'/api/search/{r.json()["id"]}/stop', headers=auth(uid))
     r = await http.post('/api/search', json={**body, 'depth': 1000}, headers={**auth(uid), **key()})
     assert r.status_code == 402 and r.json()['error']['code'] == 'INSUFFICIENT_BALANCE'
+
+
+async def test_empty_search_returns_90_percent(http, checker_env):
+    """A search that finishes without a single hit gives back 90% of its price, exactly once."""
+    w = checker_env['w']
+    uid = 4102
+    await me(http, uid)
+
+    class AllTaken:
+        async def taken(self, u):
+            return True
+
+    w.S.checker.tme = AllTaken()
+    try:
+        body = {'mode': 'auto', 'filters': {'length_min': 6, 'length_max': 7, 'chars': 'letters', 'category': 'regular'}, 'target': 3}
+        job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
+        assert (await me(http, uid))['balance'] == 0
+        await w._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:test')
+        await w._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:test')
+    finally:
+        w.S.checker.tme = None
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    assert st['status'] == 'done' and st['found'] == 0 and st['checked'] == 100
+    assert (await me(http, uid))['balance'] == 27  # 90% of 30

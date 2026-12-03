@@ -129,7 +129,10 @@ export default function SearchJob() {
       </div>
       {j.results.length === 0 ? (
         <div className="card tinted">
-          <Empty icon={<ISearch size={24} />} text={active ? t('job.noneYet') : t('job.noneFound')} />
+          <Empty
+            icon={<ISearch size={24} />}
+            text={active ? t('job.noneYet') : j.status === 'done' ? t('job.noneFoundRefund') : t('job.noneFound')}
+          />
         </div>
       ) : (
         <div className="list live">

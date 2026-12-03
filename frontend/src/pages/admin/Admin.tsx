@@ -107,7 +107,7 @@ function Stats() {
   );
 }
 
-const PRESETS = [3, 5, 10, 25, 50, 100];
+const PRESETS = [10, 30, 50, 100, 175, 500];
 
 function Grant() {
   const { t } = useT();

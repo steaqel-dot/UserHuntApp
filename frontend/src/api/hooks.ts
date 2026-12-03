@@ -81,15 +81,23 @@ export function useCreateSearch() {
   });
 }
 
-export const useJob = (id: string) =>
-  useQuery({
+export const useJob = (id: string) => {
+  const qc = useQueryClient();
+  return useQuery({
     queryKey: qk.job(id),
-    queryFn: () => api<SearchJob>(`/search/${id}`),
+    queryFn: async () => {
+      const prev = qc.getQueryData<SearchJob>(qk.job(id))?.status;
+      const job = await api<SearchJob>(`/search/${id}`);
+      // a finished search may have refunded stars: refresh the balance
+      if (prev && prev !== job.status && (job.status === 'done' || job.status === 'failed')) qc.invalidateQueries({ queryKey: qk.me });
+      return job;
+    },
     refetchInterval: (q) => {
       const s = q.state.data?.status;
       return s === 'queued' || s === 'running' ? 1500 : false;
     },
   });
+};
 
 export function useStopJob() {
   const qc = useQueryClient();

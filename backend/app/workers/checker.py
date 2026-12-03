@@ -115,6 +115,19 @@ async def _fail_and_refund(db, job: SearchJob, reason: str):
     )
 
 
+EMPTY_REFUND_PERCENT = 90
+
+
+async def _refund_empty(db, job: SearchJob) -> int:
+    """A finished search that found nothing returns 90% of its price. Idempotent per job."""
+    charge = await billing.find(db, f'search:{job.id}')
+    amount = (-charge.delta) * EMPTY_REFUND_PERCENT // 100 if charge is not None and charge.delta < 0 else 0
+    if amount <= 0:
+        return 0
+    ok = await billing.apply(db, job.user_id, amount, LedgerReason.refund, f'refund90:search:{job.id}', 'search', str(job.id))
+    return amount if ok else 0
+
+
 async def run_search(ctx, job_id: str):
     redis = await get_redis()
     lock_key = f'searchlock:{job_id}'
@@ -251,7 +264,12 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
             job.status = JobStatus.done
             job.finished_at = _now()
             job.waiting_until = None
+            back = await _refund_empty(db, job) if job.found == 0 else 0
             await db.commit()
+            if back:
+                user = await db.get(User, job.user_id)
+                if user is not None and user.can_notify and not user.is_blocked:
+                    await notifier.send(user.id, notifier.tr(user.language)['search_empty'].format(n=back, balance=user.balance), user.language)
 
 
 # ---------------------------------------------------------------- monitoring

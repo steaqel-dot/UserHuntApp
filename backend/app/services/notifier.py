@@ -25,6 +25,7 @@ TEXTS = {
         'paid_requests': '✅ Баланс пополнен: +{n} ⭐.',
         'paid_slot': '✅ Оплата получена: новый слот мониторинга (всего {n}).',
         'refunded': '↩️ Платёж возвращён администратором.',
+        'search_empty': '🔍 Поиск ничего не нашёл — вернули 90%: +{n} ⭐. Баланс: {balance} ⭐.',
         'change': '🔔 <b>@{u}</b>: {old} → <b>{new}</b>',
         'price': '🔔 <b>@{u}</b>: цена на Fragment {old} → <b>{new} TON</b>',
         'status': {
@@ -46,6 +47,7 @@ TEXTS = {
         'paid_requests': '✅ Balance topped up: +{n} ⭐.',
         'paid_slot': '✅ Payment received: new monitoring slot (total {n}).',
         'refunded': '↩️ The payment was refunded by an administrator.',
+        'search_empty': '🔍 The search found nothing, 90% is back: +{n} ⭐. Balance: {balance} ⭐.',
         'change': '🔔 <b>@{u}</b>: {old} → <b>{new}</b>',
         'price': '🔔 <b>@{u}</b>: Fragment price {old} → <b>{new} TON</b>',
         'status': {
