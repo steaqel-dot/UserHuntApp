@@ -1,0 +1,276 @@
+import { useMutation, useQuery, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import { api, newIdempotencyKey } from './client';
+import type {
+  AdminMonitor,
+  AdminPayment,
+  AdminPrices,
+  AdminSearch,
+  AdminSession,
+  AdminStats,
+  AdminUser,
+  CheckResult,
+  CreateSearchBody,
+  CreatedOrder,
+  Lang,
+  LedgerEntry,
+  Me,
+  MonitorList,
+  Order,
+  Page,
+  Referrals,
+  SearchJob,
+  Shop,
+  UsernameCard,
+} from './types';
+
+export const qk = {
+  me: ['me'] as const,
+  card: (u: string) => ['card', u] as const,
+  job: (id: string) => ['job', id] as const,
+  jobs: ['jobs'] as const,
+  favorites: ['favorites'] as const,
+  monitors: ['monitors'] as const,
+  shop: ['shop'] as const,
+  orders: ['orders'] as const,
+  ledger: ['ledger'] as const,
+  referrals: ['referrals'] as const,
+};
+
+// ---------- user ----------
+export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => api<Me>('/me'), staleTime: 15_000 });
+
+export function useSetLanguage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (language: Lang) => api<Me>('/me', { method: 'PATCH', body: { language } }),
+    onSuccess: (me) => qc.setQueryData(qk.me, me),
+  });
+}
+
+// ---------- checks & cards ----------
+export function useCheck() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (username: string) =>
+      api<CheckResult>('/check', { method: 'POST', body: { username }, idempotencyKey: newIdempotencyKey() }),
+    onSuccess: (r) => {
+      qc.setQueryData(qk.card(r.card.username), r.card);
+      qc.setQueryData<Me | undefined>(qk.me, (m) => (m ? { ...m, balance: r.balance } : m));
+      qc.invalidateQueries({ queryKey: qk.ledger });
+    },
+  });
+}
+
+export const useCard = (username: string) =>
+  useQuery({
+    queryKey: qk.card(username),
+    queryFn: () => api<UsernameCard>(`/usernames/${encodeURIComponent(username)}`),
+    enabled: !!username,
+  });
+
+// ---------- search jobs ----------
+export function useCreateSearch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, key }: { body: CreateSearchBody; key: string }) =>
+      api<SearchJob>('/search', { method: 'POST', body, idempotencyKey: key }),
+    onSuccess: (job) => {
+      qc.setQueryData(qk.job(job.id), job);
+      qc.invalidateQueries({ queryKey: qk.me });
+      qc.invalidateQueries({ queryKey: qk.jobs });
+    },
+  });
+}
+
+export const useJob = (id: string) =>
+  useQuery({
+    queryKey: qk.job(id),
+    queryFn: () => api<SearchJob>(`/search/${id}`),
+    refetchInterval: (q) => {
+      const s = q.state.data?.status;
+      return s === 'queued' || s === 'running' ? 1500 : false;
+    },
+  });
+
+export function useStopJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<SearchJob>(`/search/${id}/stop`, { method: 'POST' }),
+    onSuccess: (job) => {
+      qc.setQueryData(qk.job(job.id), job);
+      qc.invalidateQueries({ queryKey: qk.jobs });
+    },
+  });
+}
+
+export const useJobs = (enabled = true) =>
+  useInfiniteQuery({
+    queryKey: qk.jobs,
+    enabled,
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => api<Page<SearchJob>>(`/search?limit=20${pageParam ? `&cursor=${pageParam}` : ''}`),
+    getNextPageParam: (p) => p.next_cursor ?? undefined,
+  });
+
+// ---------- favorites ----------
+export const useFavorites = () =>
+  useQuery({ queryKey: qk.favorites, queryFn: () => api<Page<UsernameCard>>('/favorites?limit=200') });
+
+export function useToggleFavorite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ username, on }: { username: string; on: boolean }) =>
+      on
+        ? api<void>('/favorites', { method: 'POST', body: { username } })
+        : api<void>(`/favorites/${encodeURIComponent(username)}`, { method: 'DELETE' }),
+    onSuccess: (_r, { username, on }) => {
+      qc.setQueryData<UsernameCard | undefined>(qk.card(username), (c) => (c ? { ...c, is_favorite: on } : c));
+      qc.invalidateQueries({ queryKey: qk.favorites });
+      qc.invalidateQueries({ queryKey: qk.me });
+    },
+  });
+}
+
+// ---------- monitoring ----------
+export const useMonitors = () =>
+  useQuery({ queryKey: qk.monitors, queryFn: () => api<MonitorList>('/monitors'), refetchInterval: 60_000 });
+
+export function useAddMonitors() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (usernames: string[]) =>
+      api<{ added: string[]; skipped: { username: string; reason: string }[] }>('/monitors', {
+        method: 'POST',
+        body: { usernames },
+      }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: qk.monitors });
+      qc.invalidateQueries({ queryKey: qk.me });
+      r.added.forEach((u) =>
+        qc.setQueryData<UsernameCard | undefined>(qk.card(u), (c) => (c ? { ...c, is_monitored: true } : c)),
+      );
+    },
+  });
+}
+
+export function useRemoveMonitor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (username: string) => api<void>(`/monitors/${encodeURIComponent(username)}`, { method: 'DELETE' }),
+    onSuccess: (_r, u) => {
+      qc.invalidateQueries({ queryKey: qk.monitors });
+      qc.invalidateQueries({ queryKey: qk.me });
+      qc.setQueryData<UsernameCard | undefined>(qk.card(u), (c) => (c ? { ...c, is_monitored: false } : c));
+    },
+  });
+}
+
+export function useEnableNotifications() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<Me>('/me/notifications', { method: 'POST' }),
+    onSuccess: (me) => {
+      qc.setQueryData(qk.me, me);
+      qc.invalidateQueries({ queryKey: qk.monitors });
+    },
+  });
+}
+
+// ---------- shop & payments ----------
+export const useShop = () => useQuery({ queryKey: qk.shop, queryFn: () => api<Shop>('/shop') });
+
+export const useCreateOrder = () =>
+  useMutation({
+    mutationFn: (body: { kind: 'requests'; product_id: number } | { kind: 'slot' }) =>
+      api<CreatedOrder>('/orders', { method: 'POST', body, idempotencyKey: true }),
+  });
+
+export const useOrder = (id: string | null) =>
+  useQuery({
+    queryKey: ['order', id],
+    queryFn: () => api<Order>(`/orders/${id}`),
+    enabled: !!id,
+    refetchInterval: (q) => (q.state.data?.status === 'created' ? 1500 : false),
+  });
+
+export const useOrders = () =>
+  useQuery({ queryKey: qk.orders, queryFn: () => api<Page<Order>>('/orders?limit=100') });
+
+export const useLedger = () =>
+  useQuery({ queryKey: qk.ledger, queryFn: () => api<Page<LedgerEntry>>('/ledger?limit=100') });
+
+// ---------- referrals & share ----------
+export const useReferrals = () => useQuery({ queryKey: qk.referrals, queryFn: () => api<Referrals>('/referrals') });
+
+export const usePrepareShare = () =>
+  useMutation({
+    mutationFn: (username: string) =>
+      api<{ prepared_message_id: string; image_url: string }>(`/share/${encodeURIComponent(username)}`, {
+        method: 'POST',
+      }),
+  });
+
+// ---------- admin ----------
+export const useAdminStats = () =>
+  useQuery({ queryKey: ['admin', 'stats'], queryFn: () => api<AdminStats>('/admin/stats'), refetchInterval: 30_000 });
+
+export const useAdminUsers = (q: string) =>
+  useQuery({
+    queryKey: ['admin', 'users', q],
+    queryFn: () => api<Page<AdminUser>>(`/admin/users?limit=50&q=${encodeURIComponent(q)}`),
+  });
+
+export function useAdminUserAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      action,
+      ...body
+    }: { id: number; action: 'block' | 'unblock' | 'balance' | 'slots'; delta?: number; reason?: string }) =>
+      api<AdminUser>(`/admin/users/${id}/${action}`, { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
+  });
+}
+
+export const useAdminPayments = () =>
+  useQuery({ queryKey: ['admin', 'payments'], queryFn: () => api<Page<AdminPayment>>('/admin/payments?limit=100') });
+
+export function useAdminRefund() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => api<AdminPayment>(`/admin/payments/${orderId}/refund`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'payments'] }),
+  });
+}
+
+export const useAdminSearches = () =>
+  useQuery({
+    queryKey: ['admin', 'searches'],
+    queryFn: () => api<Page<AdminSearch>>('/admin/searches?limit=100'),
+    refetchInterval: 10_000,
+  });
+
+export const useAdminMonitors = () =>
+  useQuery({ queryKey: ['admin', 'monitors'], queryFn: () => api<Page<AdminMonitor>>('/admin/monitors?limit=200') });
+
+export const useAdminPrices = () =>
+  useQuery({ queryKey: ['admin', 'prices'], queryFn: () => api<AdminPrices>('/admin/prices') });
+
+export function useSaveAdminPrices() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: AdminPrices) => api<AdminPrices>('/admin/prices', { method: 'PUT', body: p }),
+    onSuccess: (p) => {
+      qc.setQueryData(['admin', 'prices'], p);
+      qc.invalidateQueries({ queryKey: qk.shop });
+    },
+  });
+}
+
+export const useAdminSessions = () =>
+  useQuery({
+    queryKey: ['admin', 'sessions'],
+    queryFn: () => api<AdminSession[]>('/admin/sessions'),
+    refetchInterval: 15_000,
+  });

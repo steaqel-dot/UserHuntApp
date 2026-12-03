@@ -1,0 +1,208 @@
+import { useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ApiError, newIdempotencyKey } from '../api/client';
+import { useCreateSearch, useShop } from '../api/hooks';
+import type { CharKind, GeneratorPattern, SearchFilters } from '../api/types';
+import { IHistory } from '../components/Icons';
+import { UsernameCheckForm } from '../components/UsernameInput';
+import { Button, Notice, Seg, Stepper, Switch, useErrorText, useToast } from '../components/ui';
+import { useT, type TKey } from '../i18n';
+import { haptic } from '../lib/telegram';
+import { useQuickCheck } from '../lib/useQuickCheck';
+
+type Tab = 'auto' | 'manual' | 'generator';
+
+const DEFAULT_FILTERS: SearchFilters = {
+  length_min: 5,
+  length_max: 6,
+  chars: 'letters',
+  allow_underscore: false,
+  starts_with: '',
+  ends_with: '',
+  contains: '',
+  category: 'regular',
+};
+
+const PATTERNS: GeneratorPattern[] = ['pronounceable', 'word', 'repeat', 'word_number', 'short'];
+const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16);
+
+export default function Search() {
+  const { t } = useT();
+  const nav = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get('tab') as Tab) || 'auto';
+  const setTab = (v: Tab) => setParams({ tab: v }, { replace: true });
+
+  const [f, setF] = useState<SearchFilters>(DEFAULT_FILTERS);
+  const [pattern, setPattern] = useState<GeneratorPattern>('pronounceable');
+  const [target, setTarget] = useState(5);
+  const set = <K extends keyof SearchFilters>(k: K, v: SearchFilters[K]) => setF((p) => ({ ...p, [k]: v }));
+
+  const create = useCreateSearch();
+  const shop = useShop();
+  const quick = useQuickCheck();
+  const toast = useToast();
+  const errText = useErrorText();
+  // One idempotency key per submission attempt: a retried request after a network glitch never charges twice.
+  const keyRef = useRef(newIdempotencyKey());
+
+  const minLen = f.category === 'regular' ? 5 : 4;
+  const lengthIssue = f.starts_with.length + f.ends_with.length > f.length_max;
+  const startIssue = f.starts_with !== '' && !/^[a-z]/.test(f.starts_with);
+
+  async function start() {
+    haptic.tap();
+    try {
+      const job = await create.mutateAsync({
+        key: keyRef.current,
+        body: { mode: tab === 'generator' ? 'generator' : 'auto', filters: f, pattern: tab === 'generator' ? pattern : undefined, target },
+      });
+      keyRef.current = newIdempotencyKey();
+      nav(`/search/${job.id}`);
+    } catch (e) {
+      if (e instanceof ApiError) keyRef.current = newIdempotencyKey();
+      if (e instanceof ApiError && e.code === 'INSUFFICIENT_BALANCE') {
+        toast(t('err.INSUFFICIENT_BALANCE'), 'error');
+        nav('/shop');
+        return;
+      }
+      if (e instanceof ApiError && e.code === 'ACTIVE_SEARCH_EXISTS' && (e.details as { job_id?: string })?.job_id) {
+        nav(`/search/${(e.details as { job_id: string }).job_id}`);
+        return;
+      }
+      toast(errText(e), 'error');
+    }
+  }
+
+  const lengthBlock = (
+    <div className="field">
+      <div className="range-row">
+        <span className="label">{t('search.length')}</span>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <Stepper value={f.length_min} min={minLen} max={f.length_max} onChange={(v) => set('length_min', v)} />
+          <span className="muted">—</span>
+          <Stepper value={f.length_max} min={f.length_min} max={32} onChange={(v) => set('length_max', v)} />
+        </div>
+      </div>
+    </div>
+  );
+
+  const categoryBlock = (
+    <div className="field">
+      <span className="label">{t('search.category')}</span>
+      <Seg
+        value={f.category}
+        onChange={(v) => setF((p) => ({ ...p, category: v, length_min: v === 'regular' ? Math.max(5, p.length_min) : p.length_min, length_max: Math.max(p.length_max, v === 'regular' ? 5 : 4) }))}
+        options={[
+          { v: 'regular', l: t('search.category.regular') },
+          { v: 'collectible', l: t('search.category.collectible') },
+          { v: 'all', l: t('search.category.all') },
+        ]}
+      />
+    </div>
+  );
+
+  const targetBlock = (
+    <div className="range-row">
+      <span className="label">{t('search.target')}</span>
+      <Stepper value={target} min={1} max={20} onChange={setTarget} />
+    </div>
+  );
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1 className="page-title">{t('search.title')}</h1>
+        <button className="btn ghost icon" onClick={() => nav('/history')} aria-label={t('search.history')}>
+          <IHistory size={20} />
+        </button>
+      </div>
+
+      <Seg
+        value={tab}
+        onChange={setTab}
+        options={[
+          { v: 'auto', l: t('search.tab.auto') },
+          { v: 'generator', l: t('search.tab.generator') },
+          { v: 'manual', l: t('search.tab.manual') },
+        ]}
+      />
+
+      {tab === 'manual' && (
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ fontWeight: 700 }}>{t('search.manualTitle')}</div>
+          <p className="hint">{t('search.manualHint')}</p>
+          <UsernameCheckForm onSubmit={quick.run} pending={quick.pending} autoFocus />
+        </div>
+      )}
+
+      {tab === 'auto' && (
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {categoryBlock}
+          {lengthBlock}
+          <div className="field">
+            <span className="label">{t('search.chars')}</span>
+            <div className="chips">
+              {(['letters', 'digits', 'mixed'] as CharKind[]).map((c) => (
+                <button key={c} className={`chip ${f.chars === c ? 'on' : ''}`} onClick={() => (haptic.select(), set('chars', c))}>
+                  {t(`search.chars.${c}` as TKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Switch label={t('search.underscore')} checked={f.allow_underscore} onChange={(v) => set('allow_underscore', v)} />
+          <div className="row-gap">
+            <div className="field">
+              <label>{t('search.startsWith')}</label>
+              <input className={`input ${startIssue ? 'invalid' : ''}`} value={f.starts_with} onChange={(e) => set('starts_with', clean(e.target.value))} placeholder="a" autoCapitalize="none" />
+            </div>
+            <div className="field">
+              <label>{t('search.endsWith')}</label>
+              <input className="input" value={f.ends_with} onChange={(e) => set('ends_with', clean(e.target.value))} placeholder="x" autoCapitalize="none" />
+            </div>
+          </div>
+          {startIssue && <div className="hint error">{t('search.invalid.start')}</div>}
+          {lengthIssue && <div className="hint error">{t('search.invalid.long')}</div>}
+          {targetBlock}
+        </div>
+      )}
+
+      {tab === 'generator' && (
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="field">
+            <span className="label">{t('search.pattern')}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {PATTERNS.map((p) => (
+                <button
+                  key={p}
+                  className={`pkg ${pattern === p ? 'best' : ''}`}
+                  style={{ padding: '12px 14px' }}
+                  onClick={() => (haptic.select(), setPattern(p))}
+                >
+                  <div style={{ fontWeight: 700 }}>{t(`search.pattern.${p}` as TKey)}</div>
+                  <div className="pp">{t(`search.patternHint.${p}` as TKey)}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+          {categoryBlock}
+          {lengthBlock}
+          <div className="field">
+            <label>{t('search.contains')}</label>
+            <input className="input" value={f.contains} onChange={(e) => set('contains', clean(e.target.value))} placeholder="cat" autoCapitalize="none" />
+          </div>
+          {targetBlock}
+        </div>
+      )}
+
+      {tab !== 'manual' && (
+        <>
+          {shop.data && <Notice>{t('search.costNote', { max: shop.data.search_max_checks })}</Notice>}
+          <Button block loading={create.isPending} disabled={lengthIssue || startIssue} onClick={start}>
+            {t(tab === 'generator' ? 'search.startGen' : 'search.start')}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}

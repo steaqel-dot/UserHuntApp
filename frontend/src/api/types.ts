@@ -1,0 +1,237 @@
+// Mirrors backend Pydantic schemas (docs/ARCHITECTURE.md §7).
+
+export type UsernameStatus =
+  | 'free'
+  | 'taken'
+  | 'invalid'
+  | 'fragment_available'
+  | 'fragment_sold'
+  | 'fragment_unknown'
+  | 'error';
+
+export type Lang = 'ru' | 'en';
+
+export interface Me {
+  id: number;
+  first_name: string;
+  username: string | null;
+  photo_url: string | null;
+  language: Lang;
+  balance: number;
+  monitor_slots: number;
+  monitors_used: number;
+  favorites_count: number;
+  referral_code: string;
+  is_admin: boolean;
+  is_blocked: boolean;
+  can_notify: boolean;
+  created_at: string;
+}
+
+export interface FragmentInfo {
+  status: 'available' | 'auction' | 'for_sale' | 'sold' | 'taken' | 'unavailable' | 'unknown';
+  price_ton: string | null;
+  ends_at: string | null;
+  url: string;
+}
+
+export interface UsernameCard {
+  username: string;
+  status: UsernameStatus | null; // null = never checked
+  rare_score: number;
+  collectible: boolean;
+  fragment: FragmentInfo | null;
+  checked_at: string | null;
+  error_code: string | null;
+  is_favorite: boolean;
+  is_monitored: boolean;
+}
+
+export interface CheckResult {
+  card: UsernameCard;
+  charged: boolean; // false when request was refunded because of an error
+  balance: number;
+}
+
+export type CharKind = 'letters' | 'digits' | 'mixed';
+
+export interface SearchFilters {
+  length_min: number;
+  length_max: number;
+  chars: CharKind;
+  allow_underscore: boolean;
+  starts_with: string;
+  ends_with: string;
+  contains: string;
+  category: 'regular' | 'collectible' | 'all';
+}
+
+export type GeneratorPattern = 'word' | 'pronounceable' | 'repeat' | 'word_number' | 'short';
+
+export interface CreateSearchBody {
+  mode: 'auto' | 'generator';
+  filters: SearchFilters;
+  pattern?: GeneratorPattern;
+  target: number;
+}
+
+export type JobStatus = 'queued' | 'running' | 'done' | 'cancelled' | 'failed';
+
+export interface SearchJob {
+  id: string;
+  mode: 'auto' | 'generator';
+  filters: SearchFilters;
+  pattern: GeneratorPattern | null;
+  status: JobStatus;
+  checked: number;
+  found: number;
+  target: number;
+  max_checks: number;
+  error: string | null;
+  waiting_until: string | null; // set while the checker pool is in FloodWait
+  created_at: string;
+  finished_at: string | null;
+  results: UsernameCard[];
+}
+
+export interface Page<T> {
+  items: T[];
+  next_cursor: string | null;
+}
+
+export interface Monitor {
+  id: number;
+  username: string;
+  last_status: UsernameStatus | null;
+  last_checked_at: string | null;
+  next_check_at: string | null;
+  rare_score: number;
+  fragment_price_ton: string | null;
+  created_at: string;
+}
+
+export interface MonitorList {
+  items: Monitor[];
+  slots_total: number;
+  slots_used: number;
+  next_slot_price: number;
+  can_notify: boolean;
+}
+
+export interface Product {
+  id: number;
+  kind: 'requests';
+  quantity: number;
+  price_stars: number;
+}
+
+export interface Shop {
+  products: Product[];
+  next_slot_price: number;
+  slots_total: number;
+  free_requests: number;
+  search_max_checks: number;
+  referral_join_bonus: number;
+  referral_purchase_bonus: number;
+}
+
+export interface Order {
+  id: string;
+  kind: 'requests' | 'slot';
+  quantity: number;
+  price_stars: number;
+  status: 'created' | 'paid' | 'refunded' | 'expired';
+  created_at: string;
+  paid_at: string | null;
+}
+
+export interface CreatedOrder {
+  order_id: string;
+  invoice_link: string;
+}
+
+export interface LedgerEntry {
+  id: number;
+  delta: number;
+  reason: string;
+  created_at: string;
+}
+
+export interface Referrals {
+  link_code: string;
+  invited: number;
+  purchased: number;
+  earned: number;
+  bonus_join: number;
+  bonus_purchase: number;
+  recent: { first_name: string; joined_at: string; purchased: boolean }[];
+}
+
+// ---- admin ----
+export interface AdminStats {
+  users_total: number;
+  users_today: number;
+  active_7d: number;
+  stars_total: number;
+  stars_30d: number;
+  searches_today: number;
+  checks_today: number;
+  monitors_active: number;
+  checker: {
+    sessions_active: number;
+    sessions_cooldown: number;
+    sessions_dead: number;
+    capacity_per_hour: number;
+    monitor_lag_seconds: number;
+    fragment_parser_ok: boolean;
+  };
+}
+
+export interface AdminUser {
+  id: number;
+  first_name: string;
+  username: string | null;
+  balance: number;
+  monitor_slots: number;
+  is_blocked: boolean;
+  is_admin: boolean;
+  stars_spent: number;
+  created_at: string;
+  last_seen_at: string | null;
+}
+
+export interface AdminPayment extends Order {
+  user_id: number;
+  user_name: string;
+  telegram_payment_charge_id: string | null;
+}
+
+export interface AdminSearch extends Omit<SearchJob, 'results'> {
+  user_id: number;
+  user_name: string;
+}
+
+export interface AdminMonitor extends Monitor {
+  user_id: number;
+  user_name: string;
+}
+
+export interface AdminPrices {
+  products: Product[];
+  slot_prices: number[]; // index 0 = 2nd slot; last value repeats
+  free_requests: number;
+  referral_join_bonus: number;
+  referral_purchase_bonus: number;
+  search_target_default: number;
+  search_max_checks: number;
+}
+
+export interface AdminSession {
+  id: number;
+  phone_masked: string;
+  status: 'active' | 'cooldown' | 'dead';
+  cooldown_until: string | null;
+  checks_today: number;
+  last_used_at: string | null;
+  last_error: string | null;
+}

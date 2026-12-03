@@ -1,0 +1,143 @@
+import { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { ApiError } from './api/client';
+import { useMe } from './api/hooks';
+import { IAlert, IShield } from './components/Icons';
+import { TabBar } from './components/TabBar';
+import { ErrorState, Loading } from './components/ui';
+import { useT } from './i18n';
+import { BOT_USERNAME, insideTelegram, tg } from './lib/telegram';
+import Home from './pages/Home';
+import Search from './pages/Search';
+import SearchJob from './pages/SearchJob';
+import Monitor from './pages/Monitor';
+import Shop from './pages/Shop';
+import Profile from './pages/Profile';
+import UsernamePage from './pages/Username';
+import History from './pages/History';
+import Favorites from './pages/Favorites';
+import Purchases from './pages/Purchases';
+import Referrals from './pages/Referrals';
+import Admin from './pages/admin/Admin';
+
+const ROOTS = ['/', '/search', '/monitor', '/shop', '/profile'];
+
+/** Wires Telegram's native BackButton to the router. */
+function BackButtonSync() {
+  const loc = useLocation();
+  const nav = useNavigate();
+  useEffect(() => {
+    const bb = tg?.BackButton;
+    if (!bb) return;
+    const onBack = () => nav(-1);
+    if (ROOTS.includes(loc.pathname)) bb.hide();
+    else bb.show();
+    bb.onClick(onBack);
+    return () => {
+      bb.offClick(onBack);
+    };
+  }, [loc.pathname, nav]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [loc.pathname]);
+  return null;
+}
+
+/** Handles deep links: startapp=u_<name> opens a card, ref_<code> is processed server-side on first auth. */
+function StartParam() {
+  const nav = useNavigate();
+  useEffect(() => {
+    const sp = tg?.initDataUnsafe.start_param;
+    if (sp?.startsWith('u_')) nav(`/u/${sp.slice(2)}`);
+  }, []);
+  return null;
+}
+
+function Shell() {
+  const { t, setLang } = useT();
+  const me = useMe();
+
+  useEffect(() => {
+    if (me.data?.language) setLang(me.data.language);
+  }, [me.data?.language, setLang]);
+
+  if (!insideTelegram) {
+    return (
+      <div className="page" style={{ minHeight: '80vh', justifyContent: 'center' }}>
+        <div className="state">
+          <div className="ico">
+            <IShield size={26} />
+          </div>
+          <h2 style={{ fontSize: 22, fontWeight: 800 }}>UserHunt</h2>
+          <p>{t('err.outside', { bot: BOT_USERNAME })}</p>
+          <a className="btn primary" href={`https://t.me/${BOT_USERNAME}`}>
+            @{BOT_USERNAME}
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  if (me.isPending) {
+    return (
+      <div className="page">
+        <div className="skeleton" style={{ height: 90, borderRadius: 22 }} />
+        <Loading rows={4} />
+      </div>
+    );
+  }
+  if (me.isError) {
+    return (
+      <div className="page" style={{ minHeight: '80vh', justifyContent: 'center' }}>
+        <ErrorState error={me.error} onRetry={() => me.refetch()} />
+      </div>
+    );
+  }
+  if (me.data.is_blocked) {
+    return (
+      <div className="page" style={{ minHeight: '80vh', justifyContent: 'center' }}>
+        <div className="state err">
+          <div className="ico">
+            <IAlert size={26} />
+          </div>
+          <p>{t('err.BLOCKED')}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <BackButtonSync />
+      <StartParam />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/search/:id" element={<SearchJob />} />
+        <Route path="/monitor" element={<Monitor />} />
+        <Route path="/shop" element={<Shop />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/u/:username" element={<UsernamePage />} />
+        <Route path="/history" element={<History />} />
+        <Route path="/favorites" element={<Favorites />} />
+        <Route path="/purchases" element={<Purchases />} />
+        <Route path="/referrals" element={<Referrals />} />
+        {me.data.is_admin && <Route path="/admin/*" element={<Admin />} />}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <TabBar />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <Shell />
+    </HashRouter>
+  );
+}
+
+export function isAuthError(e: unknown) {
+  return e instanceof ApiError && e.status === 401;
+}
