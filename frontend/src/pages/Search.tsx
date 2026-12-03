@@ -78,7 +78,7 @@ export default function Search() {
     <div className="field">
       <div className="range-row">
         <span className="label">{t('search.length')}</span>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div className="range-pair">
           <Stepper value={f.length_min} min={minLen} max={f.length_max} onChange={(v) => set('length_min', v)} />
           <span className="muted">—</span>
           <Stepper value={f.length_max} min={f.length_min} max={32} onChange={(v) => set('length_max', v)} />

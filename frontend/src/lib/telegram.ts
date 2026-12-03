@@ -10,6 +10,13 @@ interface TgBackButton {
   offClick(cb: () => void): void;
 }
 
+interface Insets {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
 interface TgWebApp {
   initData: string;
   initDataUnsafe: {
@@ -26,6 +33,14 @@ interface TgWebApp {
   setBackgroundColor(c: string): void;
   setBottomBarColor?(c: string): void;
   disableVerticalSwipes?(): void;
+  requestFullscreen?(): void;
+  isFullscreen?: boolean;
+  lockOrientation?(): void;
+  viewportHeight?: number;
+  viewportStableHeight?: number;
+  safeAreaInset?: Insets;
+  contentSafeAreaInset?: Insets;
+  onEvent?(event: string, cb: () => void): void;
   BackButton: TgBackButton;
   HapticFeedback: {
     impactOccurred(s: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
@@ -53,7 +68,43 @@ export const tg: TgWebApp | undefined = typeof window !== 'undefined' ? window.T
 /** True when running inside Telegram with signed initData. */
 export const insideTelegram = Boolean(tg && tg.initData);
 
+const MOBILE = ['ios', 'android', 'android_x'];
+
+/** True on phones/tablets, where the app opens in fullscreen. */
+export const isMobile = Boolean(tg && MOBILE.includes(tg.platform));
+
+/**
+ * Publishes Telegram's safe areas as CSS variables. In fullscreen the status bar (safeAreaInset)
+ * and Telegram's own close/menu controls (contentSafeAreaInset) overlap the page, so content is
+ * padded by their sum. Outside fullscreen both are 0 and CSS falls back to env(safe-area-inset-*).
+ */
+function applyViewport() {
+  if (!tg) return;
+  const s = tg.safeAreaInset ?? { top: 0, bottom: 0, left: 0, right: 0 };
+  const c = tg.contentSafeAreaInset ?? { top: 0, bottom: 0, left: 0, right: 0 };
+  const st = document.documentElement.style;
+  st.setProperty('--tg-top', `${(s.top || 0) + (c.top || 0)}px`);
+  st.setProperty('--tg-bottom', `${(s.bottom || 0) + (c.bottom || 0)}px`);
+  st.setProperty('--tg-left', `${(s.left || 0) + (c.left || 0)}px`);
+  st.setProperty('--tg-right', `${(s.right || 0) + (c.right || 0)}px`);
+  if (tg.viewportStableHeight) st.setProperty('--app-h', `${tg.viewportStableHeight}px`);
+  document.documentElement.classList.toggle('fullscreen', Boolean(tg.isFullscreen));
+}
+
+/** Hides the tab bar while the on-screen keyboard is open, so it does not cover inputs. */
+function trackKeyboard() {
+  const isField = (el: EventTarget | null) =>
+    el instanceof HTMLElement && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range'].includes((el as HTMLInputElement).type)));
+  document.addEventListener('focusin', (e) => {
+    if (isField(e.target)) document.documentElement.classList.add('kb');
+  });
+  document.addEventListener('focusout', (e) => {
+    if (isField(e.target)) document.documentElement.classList.remove('kb');
+  });
+}
+
 export function initTelegram() {
+  if (isMobile) trackKeyboard();
   if (!tg) return;
   tg.ready();
   tg.expand();
@@ -65,6 +116,18 @@ export function initTelegram() {
   } catch {
     /* older clients: ignore cosmetic failures */
   }
+  if (tg.isVersionAtLeast('8.0')) {
+    for (const ev of ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged', 'viewportChanged']) tg.onEvent?.(ev, applyViewport);
+    // Fullscreen only on phones/tablets; on desktop it would cover the whole monitor.
+    if (isMobile && !tg.isFullscreen) {
+      try {
+        tg.requestFullscreen?.();
+      } catch {
+        /* not supported on this client: stays expanded */
+      }
+    }
+  }
+  applyViewport();
 }
 
 export const haptic = {

@@ -64,7 +64,7 @@ function Shell() {
 
   if (!insideTelegram) {
     return (
-      <div className="page" style={{ minHeight: '80vh', justifyContent: 'center' }}>
+      <div className="page center-screen">
         <div className="state">
           <div className="ico">
             <IShield size={26} />
@@ -81,7 +81,7 @@ function Shell() {
 
   if (me.isPending) {
     return (
-      <div className="page">
+      <div className="page safe-top">
         <div className="skeleton" style={{ height: 90, borderRadius: 22 }} />
         <Loading rows={4} />
       </div>
@@ -89,14 +89,14 @@ function Shell() {
   }
   if (me.isError) {
     return (
-      <div className="page" style={{ minHeight: '80vh', justifyContent: 'center' }}>
+      <div className="page center-screen">
         <ErrorState error={me.error} onRetry={() => me.refetch()} />
       </div>
     );
   }
   if (me.data.is_blocked) {
     return (
-      <div className="page" style={{ minHeight: '80vh', justifyContent: 'center' }}>
+      <div className="page center-screen">
         <div className="state err">
           <div className="ico">
             <IAlert size={26} />
