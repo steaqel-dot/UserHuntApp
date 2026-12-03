@@ -204,6 +204,13 @@ export interface AdminUser {
   last_seen_at: string | null;
 }
 
+export interface AdminGrantResult {
+  user: AdminUser;
+  applied: number;
+  replay: boolean;
+  notified: boolean;
+}
+
 export interface AdminPayment extends Order {
   user_id: number;
   user_name: string;

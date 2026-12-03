@@ -19,6 +19,7 @@ TEXTS = {
     'ru': {
         'open': 'Открыть UserHunt',
         'notify_on': '🔔 Уведомления включены. Мы напишем, когда статус отслеживаемых username изменится.',
+        'granted': '🎁 Вам начислено запросов: {n}. Баланс: {balance}.',
         'ref_join': '🎁 По вашей ссылке пришёл новый пользователь: +{n} запроса.',
         'ref_buy': '🎁 Ваш друг совершил первую покупку: +{n} запросов.',
         'paid_requests': '✅ Оплата получена: +{n} запросов.',
@@ -39,6 +40,7 @@ TEXTS = {
     'en': {
         'open': 'Open UserHunt',
         'notify_on': '🔔 Notifications are on. We will message you when a monitored username changes status.',
+        'granted': '🎁 You received {n} requests. Balance: {balance}.',
         'ref_join': '🎁 A new user joined with your link: +{n} requests.',
         'ref_buy': '🎁 Your friend made their first purchase: +{n} requests.',
         'paid_requests': '✅ Payment received: +{n} requests.',

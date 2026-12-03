@@ -20,8 +20,7 @@ import type {
   Referrals,
   SearchJob,
   Shop,
-  UsernameCard,
-} from './types';
+  UsernameCard, AdminGrantResult } from './types';
 
 export const qk = {
   me: ['me'] as const,
@@ -219,6 +218,15 @@ export const useAdminUsers = (q: string) =>
     queryKey: ['admin', 'users', q],
     queryFn: () => api<Page<AdminUser>>(`/admin/users?limit=50&q=${encodeURIComponent(q)}`),
   });
+
+export function useAdminGrant() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, ...body }: { user: string; amount: number; notify: boolean; key: string }) =>
+      api<AdminGrantResult>('/admin/grant', { method: 'POST', body, idempotencyKey: key }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
 
 export function useAdminUserAction() {
   const qc = useQueryClient();

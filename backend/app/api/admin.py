@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import cast, func, or_, select, String
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.common import job_dict, now, page, page_params
+from app.api.common import idem_key, job_dict, now, page, page_params
 from app.api.monitors import monitor_dict
 from app.api.shop import order_dict, product_dict
 from app.auth.deps import admin_user
@@ -30,7 +30,7 @@ from app.db.models import (
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import get_redis
-from app.services import billing, payments, settings_store
+from app.services import billing, notifier, payments, settings_store
 
 router = APIRouter(prefix='/admin', dependencies=[Depends(admin_user)])
 
@@ -128,6 +128,32 @@ async def user_action(user_id: int, action: Literal['block', 'unblock', 'balance
     await db.commit()
     await db.refresh(u)
     return user_dict(u)
+
+
+class GrantIn(BaseModel):
+    user: str = Field(min_length=1, max_length=64, description='@username or Telegram ID')
+    amount: int = Field(ge=-100000, le=100000)
+    notify: bool = True
+
+
+@router.post('/grant')
+async def grant(body: GrantIn, key: str = Depends(idem_key), admin: User = Depends(admin_user), db: AsyncSession = Depends(get_db)):
+    """Gives (or takes back, with a negative amount) requests by @username or ID."""
+    if body.amount == 0:
+        raise AppError('VALIDATION', 'Amount must not be 0', status=422)
+    ref = body.user.strip().lstrip('@').strip()
+    cond = cast(User.id, String) == ref if ref.isdigit() else func.lower(User.username) == ref.lower()
+    u = (await db.execute(select(User).where(cond))).scalar_one_or_none()
+    if u is None:
+        raise AppError('USER_NOT_FOUND', 'This user has not opened UserHunt yet', status=404)
+    row = await billing.apply(db, u.id, body.amount, LedgerReason.admin_adjust, f'grant:{admin.id}:{key}', 'admin', str(admin.id), allow_partial=True)
+    await db.commit()
+    await db.refresh(u)
+    notified = False
+    if row is not None and body.notify and row.delta > 0:
+        err = await notifier.send(u.id, notifier.tr(u.language)['granted'].format(n=row.delta, balance=u.balance), u.language)
+        notified = err is None
+    return {'user': user_dict(u), 'applied': row.delta if row is not None else 0, 'replay': row is None, 'notified': notified}
 
 
 @router.get('/payments')

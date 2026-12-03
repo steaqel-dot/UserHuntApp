@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { newIdempotencyKey } from '../../api/client';
 import {
+  useAdminGrant,
   useAdminMonitors,
   useAdminPayments,
   useAdminPrices,
@@ -12,14 +14,14 @@ import {
   useAdminUsers,
   useSaveAdminPrices,
 } from '../../api/hooks';
-import type { AdminPrices, AdminUser } from '../../api/types';
+import type { AdminGrantResult, AdminPrices, AdminUser } from '../../api/types';
 import { StatusBadge } from '../../components/username';
-import { Button, ErrorState, Loading, Notice, Sheet, useErrorText, useToast } from '../../components/ui';
+import { Button, ErrorState, Loading, Notice, Seg, Sheet, Switch, useErrorText, useToast } from '../../components/ui';
 import { useT, type TKey } from '../../i18n';
 import { dateTime, num, relTime } from '../../lib/format';
-import { confirmDialog } from '../../lib/telegram';
+import { confirmDialog, haptic } from '../../lib/telegram';
 
-const sections = ['stats', 'users', 'payments', 'prices', 'searches', 'monitors', 'sessions'] as const;
+const sections = ['stats', 'grant', 'users', 'payments', 'prices', 'searches', 'monitors', 'sessions'] as const;
 
 export default function Admin() {
   const { t } = useT();
@@ -36,6 +38,7 @@ export default function Admin() {
       <Routes>
         <Route index element={<Navigate to="stats" replace />} />
         <Route path="stats" element={<Stats />} />
+        <Route path="grant" element={<Grant />} />
         <Route path="users" element={<Users />} />
         <Route path="payments" element={<Payments />} />
         <Route path="prices" element={<Prices />} />
@@ -91,6 +94,96 @@ function Stats() {
   );
 }
 
+const PRESETS = [3, 5, 10, 25, 50, 100];
+
+function Grant() {
+  const { t } = useT();
+  const grant = useAdminGrant();
+  const toast = useToast();
+  const errText = useErrorText();
+  const [user, setUser] = useState('');
+  const [mode, setMode] = useState<'give' | 'take'>('give');
+  const [amount, setAmount] = useState('10');
+  const [notify, setNotify] = useState(true);
+  const [last, setLast] = useState<{ r: AdminGrantResult; who: string } | null>(null);
+  const key = useRef(newIdempotencyKey());
+
+  const name = user.trim().replace(/^@+/, '');
+  const n = Math.min(100000, Math.max(0, parseInt(amount, 10) || 0));
+  const who = /^\d+$/.test(name) ? name : `@${name}`;
+  const take = mode === 'take';
+  // A new key whenever the form changes; a retry of the same form reuses it and is never applied twice.
+  useEffect(() => {
+    key.current = newIdempotencyKey();
+  }, [name, n, mode]);
+
+  async function submit() {
+    if (!(await confirmDialog(t(take ? 'admin.takeConfirm' : 'admin.grantConfirm', { n, user: who })))) return;
+    try {
+      const r = await grant.mutateAsync({ user: name, amount: take ? -n : n, notify: notify && !take, key: key.current });
+      haptic.success();
+      setLast({ r, who: r.user.username ? `@${r.user.username}` : `${r.user.first_name} · ${r.user.id}` });
+      toast(t('admin.grantDone'), 'success');
+      setUser('');
+    } catch (e) {
+      haptic.error();
+      toast(errText(e), 'error');
+    }
+  }
+
+  return (
+    <>
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="field">
+          <label>{t('admin.grantUser')}</label>
+          <div className="input-at">
+            <input
+              className="input"
+              placeholder={t('admin.grantUserPh')}
+              value={user}
+              onChange={(e) => setUser(e.target.value)}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          </div>
+          <span className="hint">{t('admin.grantUserHint')}</span>
+        </div>
+        <Seg value={mode} onChange={setMode} options={[{ v: 'give', l: t('admin.grantGive') }, { v: 'take', l: t('admin.grantTake') }]} />
+        <div className="field">
+          <label>{t('admin.grantAmount')}</label>
+          <div className="chips">
+            {PRESETS.map((p) => (
+              <button key={p} type="button" className={`chip ${n === p ? 'on' : ''}`} onClick={() => (haptic.select(), setAmount(String(p)))}>
+                {p}
+              </button>
+            ))}
+          </div>
+          <input className="input" type="number" inputMode="numeric" min={1} max={100000} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
+        </div>
+        {!take && <Switch checked={notify} onChange={setNotify} label={t('admin.grantNotify')} />}
+        <Button variant={take ? 'danger' : 'primary'} block disabled={!name || n < 1} loading={grant.isPending} onClick={submit}>
+          {t(take ? 'admin.takeBtn' : 'admin.grantBtn', { n })}
+        </Button>
+      </div>
+      {last && (
+        <Notice kind={last.r.replay ? 'warn' : undefined}>
+          <div>
+            <b>{t('admin.grantResult', { user: last.who, balance: last.r.user.balance })}</b>
+            <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+              {last.r.replay
+                ? t('admin.grantReplay')
+                : last.r.applied > 0 && notify
+                  ? t(last.r.notified ? 'admin.grantNotified' : 'admin.grantNotNotified')
+                  : `${last.r.applied > 0 ? '+' : ''}${last.r.applied}`}
+            </div>
+          </div>
+        </Notice>
+      )}
+    </>
+  );
+}
+
 function Users() {
   const { t, lang } = useT();
   const [q, setQ] = useState('');
@@ -138,18 +231,18 @@ function UserSheet({ user, onClose }: { user: AdminUser | null; onClose: () => v
   const toast = useToast();
   const errText = useErrorText();
   const [reason, setReason] = useState('');
+  const [delta, setDelta] = useState('');
   if (!user) return null;
 
   async function run(action: 'block' | 'unblock' | 'balance' | 'slots') {
-    let delta: number | undefined;
+    let d: number | undefined;
     if (action === 'balance' || action === 'slots') {
-      const v = window.prompt(t(action === 'balance' ? 'admin.adjustPrompt' : 'admin.slotsPrompt'));
-      if (v == null) return;
-      delta = parseInt(v, 10);
-      if (!Number.isFinite(delta) || delta === 0) return;
+      d = parseInt(delta, 10);
+      if (!Number.isFinite(d) || d === 0) return toast(t('err.VALIDATION'), 'error');
     }
     try {
-      await act.mutateAsync({ id: user!.id, action, delta, reason: reason || undefined });
+      await act.mutateAsync({ id: user!.id, action, delta: d, reason: reason || undefined });
+      setDelta('');
       toast(t('admin.saved'), 'success');
       onClose();
     } catch (e) {
@@ -164,6 +257,7 @@ function UserSheet({ user, onClose }: { user: AdminUser | null; onClose: () => v
         <dt>{t('monitor.slots')}</dt><dd>{user.monitor_slots}</dd>
         <dt>Stars</dt><dd>{user.stars_spent} ⭐</dd>
       </dl>
+      <input className="input" inputMode="numeric" placeholder={t('admin.amount')} value={delta} onChange={(e) => setDelta(e.target.value.replace(/[^\d-]/g, ''))} />
       <div className="row-gap">
         <Button variant="secondary" loading={act.isPending} onClick={() => run('balance')}>{t('admin.adjust')}</Button>
         <Button variant="secondary" loading={act.isPending} onClick={() => run('slots')}>{t('admin.addSlots')}</Button>

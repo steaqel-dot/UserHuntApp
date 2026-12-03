@@ -171,11 +171,11 @@ async def checker_env(fake_bot):
 
 
 # ---------------------------------------------------------------- API client
-def init_data(user_id: int, first_name='Test', start_param: str | None = None, lang='ru', age=0) -> str:
+def init_data(user_id: int, first_name='Test', start_param: str | None = None, lang='ru', age=0, username: str | None = None) -> str:
     fields = {
         'auth_date': str(int(time.time()) - age),
         'query_id': 'AAE',
-        'user': json.dumps({'id': user_id, 'first_name': first_name, 'language_code': lang}, separators=(',', ':')),
+        'user': json.dumps({'id': user_id, 'first_name': first_name, 'language_code': lang, **({'username': username} if username else {})}, separators=(',', ':')),
     }
     if start_param:
         fields['start_param'] = start_param

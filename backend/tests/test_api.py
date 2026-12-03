@@ -298,6 +298,30 @@ async def test_admin(http):
         assert (await http.get(f'/api/admin/{path}', headers=auth(ADMIN))).status_code == 200
 
 
+async def test_admin_grant_by_username(http, fake_bot):
+    uid = 8101
+    r = await http.get('/api/me', headers=auth(uid, username='Lucky_User'))
+    assert r.json()['balance'] == 3
+    body = {'user': '@lucky_user', 'amount': 10}
+    assert (await http.post('/api/admin/grant', json=body, headers=auth(uid, username='Lucky_User'))).status_code == 403
+    h = {**auth(ADMIN), 'Idempotency-Key': 'grant-test-0001'}
+    r = await http.post('/api/admin/grant', json=body, headers=h)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d['applied'] == 10 and d['user']['balance'] == 13 and d['notified'] is True
+    assert fake_bot.sent[-1][0] == uid and '10' in fake_bot.sent[-1][1]
+    # retry with the same key does not grant twice
+    d = (await http.post('/api/admin/grant', json=body, headers=h)).json()
+    assert d['replay'] is True and d['user']['balance'] == 13
+    # by ID, negative amount is clamped to the balance, no notification
+    sent = len(fake_bot.sent)
+    d = (await http.post('/api/admin/grant', json={'user': str(uid), 'amount': -100}, headers=auth(ADMIN))).json()
+    assert d['applied'] == -13 and d['user']['balance'] == 0 and len(fake_bot.sent) == sent
+    r = await http.post('/api/admin/grant', json={'user': 'nobody_here', 'amount': 5}, headers=auth(ADMIN))
+    assert r.status_code == 404 and r.json()['error']['code'] == 'USER_NOT_FOUND'
+    assert (await http.post('/api/admin/grant', json={'user': 'lucky_user', 'amount': 0}, headers=auth(ADMIN))).status_code == 422
+
+
 async def test_webhook_secret(http):
     r = await http.post('/api/telegram/webhook', json={'update_id': 1})
     assert r.status_code == 403
