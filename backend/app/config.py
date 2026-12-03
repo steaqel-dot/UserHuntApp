@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     # HTTPS origin where the Mini App is served. On Render it defaults to RENDER_EXTERNAL_URL.
     public_url: str = ''
     admin_ids: Annotated[list[int], NoDecode] = []
+    # Where the Mini App frontend lives if it is hosted separately (e.g. GitHub Pages).
+    # Used for the bot menu button; defaults to PUBLIC_URL.
+    mini_app_url: str = ''
+    # Origins allowed to call the API from a browser (CORS), e.g. https://user.github.io
+    cors_origins: Annotated[list[str], NoDecode] = []
     init_data_max_age: int = 24 * 3600
 
     # --- MTProto (my.telegram.org -> API development tools) ---
@@ -51,6 +56,19 @@ class Settings(BaseSettings):
             return [v]
         return v
 
+    @field_validator('cors_origins', mode='before')
+    @classmethod
+    def _split_origins(cls, v):
+        if isinstance(v, str):
+            # an origin has no path: "https://user.github.io/UserHuntApp/" -> "https://user.github.io"
+            out = []
+            for x in v.replace(' ', '').split(','):
+                if x:
+                    parts = x.split('/')
+                    out.append('/'.join(parts[:3]) if x.startswith('http') else x)
+            return out
+        return v
+
     @field_validator('database_url', mode='after')
     @classmethod
     def _asyncpg_url(cls, v: str) -> str:
@@ -66,6 +84,10 @@ class Settings(BaseSettings):
         if not url:
             raise RuntimeError('PUBLIC_URL is not set')
         return url.rstrip('/')
+
+    @property
+    def mini_app_origin_url(self) -> str:
+        return (self.mini_app_url or self.public_origin).rstrip('/') + ('/' if self.mini_app_url else '')
 
     def mini_app_link(self, start_param: str | None = None) -> str:
         base = f'https://t.me/{self.bot_username}'

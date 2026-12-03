@@ -306,3 +306,15 @@ async def _redis():
     from app.redis import get_redis
 
     return await get_redis()
+
+
+async def test_cors_for_github_pages(http):
+    r = await http.options(
+        '/api/me',
+        headers={'Origin': 'https://someone.github.io', 'Access-Control-Request-Method': 'GET',
+                 'Access-Control-Request-Headers': 'authorization,idempotency-key'},
+    )
+    assert r.status_code == 200
+    assert r.headers['access-control-allow-origin'] == 'https://someone.github.io'
+    r = await http.options('/api/me', headers={'Origin': 'https://evil.example', 'Access-Control-Request-Method': 'GET'})
+    assert 'access-control-allow-origin' not in r.headers

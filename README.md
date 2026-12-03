@@ -65,6 +65,19 @@ Render даёт HTTPS-адрес `https://<имя>.onrender.com`, домен п�
 
 ---
 
+### Mini App на GitHub Pages + backend на Render
+
+1. Backend поднимается на Render, как описано выше. В сервисе `userhunt` добавьте:
+   `MINI_APP_URL=https://<user>.github.io/UserHuntApp/` и `CORS_ORIGINS=https://<user>.github.io`.
+2. GitHub → **Settings → Pages → Source: GitHub Actions**.
+3. GitHub → **Settings → Secrets and variables → Actions → Variables**:
+   `API_BASE_URL=https://<сервис>.onrender.com`, `BOT_USERNAME=<бот без @>`.
+4. **Actions → Deploy Mini App to GitHub Pages → Run workflow**.
+   Workflow [`pages.yml`](.github/workflows/pages.yml) соберёт `frontend/` и опубликует его.
+5. В @BotFather укажите адрес Pages как URL Mini App.
+
+---
+
 ## Вариант Б: свой сервер (VPS) — по шагам
 
 ### 1. Бот в @BotFather

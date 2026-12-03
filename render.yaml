@@ -22,6 +22,10 @@ services:
         sync: false
       - key: MINI_APP_SHORT_NAME
         value: ""
+      - key: MINI_APP_URL        # e.g. https://<user>.github.io/UserHuntApp/ (empty = served by this service)
+        sync: false
+      - key: CORS_ORIGINS        # e.g. https://<user>.github.io
+        sync: false
       - key: WEBHOOK_SECRET
         generateValue: true
       - key: SESSION_ENCRYPTION_KEY

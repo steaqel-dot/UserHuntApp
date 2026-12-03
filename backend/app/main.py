@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from aiogram.types import MenuButtonWebApp, Update, WebAppInfo
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -33,7 +34,7 @@ async def configure_bot():
         allowed_updates=['message', 'pre_checkout_query'],
         drop_pending_updates=False,
     )
-    await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text='UserHunt', web_app=WebAppInfo(url=s.public_origin)))
+    await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text='UserHunt', web_app=WebAppInfo(url=s.mini_app_origin_url)))
     log.info('webhook set to %s/api/telegram/webhook', s.public_origin)
 
 
@@ -53,6 +54,17 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title='UserHunt API', lifespan=lifespan, docs_url='/api/docs', openapi_url='/api/openapi.json')
+
+
+if get_settings().cors_origins:
+    # Mini App hosted on another origin (GitHub Pages) calling this API
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_settings().cors_origins,
+        allow_methods=['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+        allow_headers=['Authorization', 'Content-Type', 'Idempotency-Key'],
+        max_age=86400,
+    )
 
 
 @app.exception_handler(AppError)
