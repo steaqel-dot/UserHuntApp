@@ -1,0 +1,360 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UserHunt — дизайн</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>/* UserHunt — Gram Blue, premium minimal. Light theme only. */
+:root {
+  color-scheme: light;
+  --accent: #168de2;
+  --accent-600: #0e78c6;
+  --accent-50: #eef6fe;
+  --accent-100: #d9ecfc;
+  --bg: #ffffff;
+  --surface: #f4f6f9;
+  --surface-2: #eaeef3;
+  --card: #ffffff;
+  --text: #0b1220;
+  --text-2: #586374;
+  --muted: #929dad;
+  --hair: rgba(11, 18, 32, 0.07);
+  --border: #e9edf2;
+  --border-strong: #d5dce5;
+  --green: #12a150;
+  --green-50: #e7f7ee;
+  --red: #e5484d;
+  --red-50: #fdeded;
+  --amber: #c97d00;
+  --amber-50: #fff4dc;
+  --violet: #6a5cf0;
+  --violet-50: #f0eefe;
+  --gold: #b07d1f;
+  --radius: 20px;
+  --radius-sm: 14px;
+  --shadow: 0 1px 2px rgba(11, 18, 32, 0.04);
+  --shadow-lg: 0 18px 48px rgba(11, 18, 32, 0.14);
+  --glow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 14px 40px rgba(22, 141, 226, 0.12);
+  --tabbar-h: 62px;
+  /* Safe areas: Telegram fullscreen insets (set from JS) or the device's own notch/home bar. */
+  --safe-t: max(env(safe-area-inset-top, 0px), var(--tg-top, 0px));
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--tg-bottom, 0px));
+  --safe-l: max(env(safe-area-inset-left, 0px), var(--tg-left, 0px));
+  --safe-r: max(env(safe-area-inset-right, 0px), var(--tg-right, 0px));
+  --app-h: 100dvh;
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+body {
+  font-size: 15px; line-height: 1.45; letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01'; overscroll-behavior-y: none; overflow-x: hidden;
+}
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+img, svg { flex-shrink: 0; }
+a { color: var(--accent); text-decoration: none; }
+h1, h2, h3, p { margin: 0; }
+::selection { background: var(--accent-100); }
+
+.app {
+  min-height: 100vh;
+  min-height: var(--app-h);
+  padding-top: var(--safe-t);
+  padding-left: var(--safe-l);
+  padding-right: var(--safe-r);
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 24px);
+}
+.page { min-width: 0; padding: 20px 20px 8px; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; animation: fade 0.28s var(--ease); }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.page.safe-top { padding-top: calc(var(--safe-t) + 20px); }
+.page.center-screen { min-height: var(--app-h); justify-content: center; padding-top: calc(var(--safe-t) + 20px); padding-bottom: calc(var(--safe-b) + 20px); }
+
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page-title { font-size: clamp(26px, 7.6vw, 32px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; min-width: 0; overflow-wrap: anywhere; }
+.page-sub { color: var(--text-2); font-size: 15px; margin-top: 6px; }
+.section-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); margin: 6px 2px -8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.section-title a, .section-title button { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; display: inline-flex; align-items: center; gap: 2px; }
+
+/* ---------- brand header ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: -6px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 750; font-size: 16px; letter-spacing: -0.02em; }
+.brand-mark { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(145deg, #2aa2f2, var(--accent) 55%, #0f6fc0); color: #fff; font-weight: 800; font-size: 17px; line-height: 1; box-shadow: 0 6px 16px rgba(22, 141, 226, 0.3); }
+.topbar .avatar { width: 34px; height: 34px; font-size: 14px; border: 0; cursor: pointer; padding: 0; }
+
+/* ---------- cards & lists ---------- */
+.card { background: var(--surface); border-radius: var(--radius); padding: 18px; }
+.card.flat { background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }
+.card.tinted { background: var(--surface); }
+.list { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; width: 100%; background: none; border: 0; text-align: left; cursor: pointer; min-height: 56px; position: relative; color: inherit; transition: background 0.15s; }
+.row + .row::before { content: ''; position: absolute; top: 0; right: 0; left: 16px; height: 1px; background: var(--hair); }
+.row:has(.row-icon) + .row:has(.row-icon)::before { left: 62px; }
+.row:active { background: var(--surface-2); }
+.row .grow { flex: 1; min-width: 0; }
+.row .title { font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.row .chev { color: var(--muted); opacity: 0.6; flex: none; }
+.row-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; background: #fff; color: var(--accent); box-shadow: 0 1px 2px rgba(11, 18, 32, 0.06); }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 20px; border-radius: 15px; border: 0; font-weight: 650; font-size: 15px; letter-spacing: -0.01em; cursor: pointer; transition: transform 0.12s var(--ease), background 0.15s, opacity 0.15s, box-shadow 0.15s; white-space: nowrap; }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn.block { width: 100%; }
+.btn.primary { background: var(--accent); color: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 6px 18px rgba(22, 141, 226, 0.25); }
+.btn.primary:disabled { box-shadow: none; }
+@media (hover: hover) { .btn.primary:hover:not(:disabled) { background: var(--accent-600); } }
+.btn.secondary { background: var(--accent-50); color: var(--accent); }
+.btn.ghost { background: var(--surface); color: var(--text); }
+.btn.danger { background: var(--red-50); color: var(--red); }
+.btn.sm { height: 38px; padding: 0 14px; border-radius: 12px; font-size: 14px; }
+.btn.icon { width: 42px; height: 42px; padding: 0; border-radius: 13px; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- inputs ---------- */
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field > label, .label { font-size: 13px; color: var(--text-2); font-weight: 600; letter-spacing: -0.005em; }
+.input { font-size: 16px; height: 50px; border-radius: 14px; border: 0; background: #fff; box-shadow: inset 0 0 0 1px var(--border); padding: 0 15px; outline: none; width: 100%; transition: box-shadow 0.15s, background 0.15s; }
+.page > .input { background: var(--surface); box-shadow: none; }
+.input::placeholder { color: var(--muted); }
+.input:focus { background: #fff; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px rgba(22, 141, 226, 0.12); }
+.input.invalid { box-shadow: inset 0 0 0 1.5px var(--red); }
+textarea.input { height: auto; min-height: 96px; padding: 13px 15px; resize: vertical; }
+.input-at { position: relative; }
+.input-at::before { content: '@'; position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; pointer-events: none; z-index: 1; }
+.input-at .input { padding-left: 34px; }
+.hint { font-size: 13px; color: var(--muted); }
+.hint.error { color: var(--red); }
+.input-row { display: flex; gap: 8px; }
+.input-row .input-at, .input-row > .input { flex: 1; min-width: 0; }
+
+/* search bar: one pill with @ prefix and a round action button */
+.searchbar { display: flex; align-items: center; gap: 6px; height: 58px; padding: 0 7px 0 18px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--border), 0 8px 28px rgba(11, 18, 32, 0.06); transition: box-shadow 0.15s; }
+.searchbar:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 5px rgba(22, 141, 226, 0.1), 0 8px 28px rgba(11, 18, 32, 0.06); }
+.searchbar.invalid { box-shadow: inset 0 0 0 1.5px var(--red); }
+.searchbar .at { color: var(--accent); font-weight: 700; font-size: 18px; }
+.searchbar input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; height: 100%; padding: 0; }
+.searchbar input::placeholder { color: var(--muted); font-weight: 500; }
+.searchbar .go { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--accent); color: #fff; cursor: pointer; transition: transform 0.12s var(--ease), background 0.15s; flex: none; }
+.searchbar .go:disabled { background: var(--surface-2); color: var(--muted); cursor: default; }
+.searchbar .go:active:not(:disabled) { transform: scale(0.92); }
+.searchbar-hint { padding: 0 18px; margin-top: 8px; }
+
+.seg { display: flex; background: var(--surface-2); border-radius: 13px; padding: 3px; gap: 2px; }
+.seg button { flex: 1; border: 0; background: none; height: 36px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--text-2); cursor: pointer; transition: background 0.15s, color 0.15s; }
+.seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(11, 18, 32, 0.08), 0 2px 8px rgba(11, 18, 32, 0.05); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 0; background: #fff; box-shadow: inset 0 0 0 1px var(--border); height: 38px; padding: 0 15px; border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer; color: var(--text-2); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.page > .chips .chip, .tabs-scroll .chip { background: var(--surface); box-shadow: none; }
+.chip.on, .page > .chips .chip.on, .tabs-scroll .chip.on { background: var(--text); color: #fff; box-shadow: none; }
+
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-weight: 500; }
+.switch input { display: none; }
+.switch .track { width: 48px; height: 28px; border-radius: 14px; background: var(--border-strong); position: relative; transition: background 0.2s; flex: none; }
+.switch .track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15); transition: transform 0.2s var(--ease); }
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(20px); }
+
+.stepper { display: flex; align-items: center; gap: 4px; background: #fff; border-radius: 12px; padding: 3px; box-shadow: inset 0 0 0 1px var(--border); }
+.stepper button { width: 34px; height: 34px; border-radius: 9px; border: 0; background: var(--surface); font-size: 18px; font-weight: 600; cursor: pointer; color: var(--text); }
+.stepper button:active { background: var(--surface-2); }
+.stepper span { min-width: 30px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.range-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.range-pair { display: flex; gap: 8px; align-items: center; }
+
+/* ---------- status / score ---------- */
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 8px; font-size: 12px; font-weight: 650; white-space: nowrap; letter-spacing: -0.005em; }
+.badge .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.free { background: var(--green-50); color: var(--green); }
+.badge.taken { background: var(--surface-2); color: var(--text-2); }
+.badge.invalid { background: var(--surface-2); color: var(--muted); }
+.badge.fragment_available { background: var(--violet-50); color: var(--violet); }
+.badge.fragment_sold { background: var(--surface-2); color: var(--violet); }
+.badge.fragment_unknown { background: var(--amber-50); color: var(--amber); }
+.badge.error { background: var(--red-50); color: var(--red); }
+.badge.unchecked { background: var(--surface-2); color: var(--muted); }
+.badge.kind { background: var(--accent-50); color: var(--accent); }
+.badge.kind.collectible { background: #fbf3e3; color: var(--gold); }
+
+.score { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
+.score svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.score b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.score.lg { width: 88px; height: 88px; }
+.score.lg b { font-size: 28px; letter-spacing: -0.04em; }
+
+/* ---------- username row/card ---------- */
+.u-row .u-name { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+.u-row .u-at { color: var(--muted); font-weight: 600; }
+.u-meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+.u-meta .muted { color: var(--muted); font-size: 12px; }
+
+.hero { position: relative; overflow: hidden; background: radial-gradient(120% 80% at 100% 0%, #e7f3fe 0%, rgba(231, 243, 254, 0) 60%), #fff; border-radius: 26px; padding: 22px; display: flex; flex-direction: column; gap: 18px; box-shadow: inset 0 0 0 1px var(--hair), var(--glow); }
+.hero-name { font-size: clamp(28px, 9vw, 36px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.08; word-break: break-all; }
+.hero-name .at { color: var(--accent); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 0; font-size: 14px; margin: 0; }
+.kv dt, .kv dd { padding: 11px 0; border-top: 1px solid var(--hair); }
+.kv dt:empty, .kv dt:empty + dd { border-top: 0; padding-top: 0; }
+.kv dt { color: var(--text-2); }
+.kv dd { padding-left: 12px; margin: 0; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.actions-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.action { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px 4px 12px; border-radius: 16px; background: var(--surface); border: 0; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text-2); transition: background 0.15s, transform 0.12s var(--ease); }
+.action:active:not(:disabled) { transform: scale(0.96); }
+.action svg { color: var(--text); }
+.action.on { background: var(--accent-50); color: var(--accent); }
+.action.on svg { color: var(--accent); }
+.action:disabled { opacity: 0.5; }
+
+/* ---------- home ---------- */
+.balance-card { position: relative; overflow: hidden; border-radius: 26px; padding: 22px 22px 20px; background: radial-gradient(110% 90% at 100% 0%, #dff0fe 0%, rgba(223, 240, 254, 0) 62%), #fff; box-shadow: inset 0 0 0 1px var(--hair), var(--glow); display: flex; flex-direction: column; gap: 18px; }
+.balance-card::after { content: '@'; position: absolute; right: -14px; top: -46px; font-size: 190px; font-weight: 800; line-height: 1; color: var(--accent); opacity: 0.06; letter-spacing: -0.06em; pointer-events: none; }
+.balance-card .lbl { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.balance-card .val { font-size: clamp(48px, 15vw, 60px); font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 6px; display: flex; align-items: baseline; gap: 10px; }
+.balance-card .val small { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-2); }
+.balance-card .acts { display: flex; gap: 8px; position: relative; z-index: 1; }
+.balance-card .acts .btn { flex: 1 1 auto; min-width: 0; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { min-width: 0; background: var(--surface); border: 0; border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 14px; cursor: pointer; text-align: left; color: inherit; transition: transform 0.12s var(--ease), background 0.15s; }
+.tile:active { transform: scale(0.975); background: var(--surface-2); }
+.tile .row-icon { width: 36px; height: 36px; border-radius: 11px; }
+.tile .t { font-weight: 700; letter-spacing: -0.02em; }
+.tile .s { color: var(--muted); font-size: 12.5px; margin-top: 3px; line-height: 1.35; }
+
+/* ---------- progress ---------- */
+.progress { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.card .progress { background: #fff; }
+.progress > i { display: block; height: 100%; background: linear-gradient(90deg, #3fb0f6, var(--accent)); border-radius: 4px; transition: width 0.4s var(--ease); }
+.progress.indeterminate > i { width: 30% !important; animation: indet 1.2s ease-in-out infinite; }
+@keyframes indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+
+/* ---------- shop ---------- */
+.pkg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pkg { min-width: 0; position: relative; border: 0; border-radius: var(--radius); padding: 16px; background: var(--surface); display: flex; flex-direction: column; gap: 4px; cursor: pointer; text-align: left; color: inherit; transition: transform 0.12s var(--ease), box-shadow 0.15s; }
+.pkg:active { transform: scale(0.975); }
+.pkg .q { font-size: 28px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
+.pkg .ql { font-size: 13px; color: var(--muted); }
+.pkg .p { margin-top: 10px; font-weight: 700; color: var(--text); }
+.pkg .pp { font-size: 12px; color: var(--muted); }
+.pkg.best { background: radial-gradient(120% 90% at 100% 0%, #dff0fe 0%, rgba(223, 240, 254, 0) 65%), #fff; box-shadow: inset 0 0 0 1.5px var(--accent), var(--glow); }
+.pkg.best .p { color: var(--accent); }
+.pkg .flag { position: absolute; top: -10px; right: 14px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; letter-spacing: 0; }
+.pkg.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+
+/* ---------- tab bar ---------- */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(255, 255, 255, 0.86); box-shadow: 0 -1px 0 var(--hair); padding: 0 var(--safe-r) var(--safe-b) var(--safe-l); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); }
+.tabbar nav { display: grid; grid-template-columns: repeat(5, 1fr); max-width: 560px; margin: 0 auto; height: var(--tabbar-h); }
+.kb .tabbar, .kb .toast-wrap { display: none; }
+.kb .app { padding-bottom: 16px; }
+.tabbar a { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0; position: relative; transition: color 0.15s; }
+.tabbar a svg { transition: transform 0.2s var(--ease); }
+.tabbar a.active { color: var(--accent); }
+.tabbar a:active svg { transform: scale(0.88); }
+
+/* ---------- sheet / toast ---------- */
+.overlay { position: fixed; inset: 0; background: rgba(11, 18, 32, 0.32); z-index: 40; animation: fadein 0.18s; display: flex; align-items: flex-end; justify-content: center; }
+@keyframes fadein { from { opacity: 0; } }
+.sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 28px 28px 0 0; padding: 8px 20px calc(22px + var(--safe-b)); animation: up 0.3s var(--ease); max-height: calc(var(--app-h) - var(--safe-t) - 12px); overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-lg); }
+.sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 4px; }
+.sheet h3 { font-size: 21px; font-weight: 800; letter-spacing: -0.03em; }
+.sheet > .input { background: var(--surface); box-shadow: none; }
+.sheet > .input:focus { background: #fff; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px rgba(22, 141, 226, 0.12); }
+@keyframes up { from { transform: translateY(100%); } }
+.toast-wrap { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + var(--safe-b) + 14px); z-index: 60; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+.toast { background: rgba(11, 18, 32, 0.92); color: #fff; padding: 12px 18px; border-radius: 16px; font-size: 14px; font-weight: 600; box-shadow: var(--shadow-lg); animation: up2 0.25s var(--ease); max-width: 520px; }
+.toast.error { background: var(--red); }
+.toast.success { background: var(--text); }
+@keyframes up2 { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+
+/* ---------- states ---------- */
+.state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 32px 16px; color: var(--text-2); }
+.state .ico { width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-50); color: var(--accent); }
+.card .state .ico { background: #fff; }
+.state.err .ico { background: var(--red-50); color: var(--red); }
+.state p { max-width: 300px; font-size: 14px; }
+.skeleton { background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%); background-size: 200% 100%; animation: sh 1.2s infinite; border-radius: 16px; }
+@keyframes sh { to { background-position: -200% 0; } }
+
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--accent-50); color: var(--text); font-size: 14px; }
+.notice svg { color: var(--accent); flex: none; margin-top: 1px; }
+.notice.warn { background: var(--amber-50); }
+.notice.warn svg { color: var(--amber); }
+.notice.err { background: var(--red-50); }
+.notice.err svg { color: var(--red); }
+
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { background: var(--surface); border-radius: 18px; padding: 14px 16px; }
+.stat .v { font-size: 24px; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.stat .l { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.avatar { width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(145deg, var(--accent-100), var(--accent-50)); color: var(--accent); display: grid; place-items: center; font-size: 26px; font-weight: 750; overflow: hidden; flex: none; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar.xl { width: 84px; height: 84px; font-size: 34px; box-shadow: 0 0 0 4px #fff, 0 0 0 5px var(--hair); }
+.profile-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding-top: 4px; }
+.profile-head .page-title { font-size: 26px; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 8px 6px; border-bottom: 1px solid var(--hair); }
+.table td { padding: 10px 6px; border-bottom: 1px solid var(--hair); vertical-align: middle; }
+.scroll-x { overflow-x: auto; }
+.tabs-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.tabs-scroll .chip { flex: none; }
+.muted { color: var(--muted); }
+.mono { font-variant-numeric: tabular-nums; }
+.pos { color: var(--green); font-weight: 700; }
+.neg { color: var(--text-2); font-weight: 700; }
+.row-gap { display: flex; gap: 8px; flex-wrap: wrap; }
+.row-gap > * { flex: 1 1 0; min-width: fit-content; }
+.center { text-align: center; }
+.footnote { font-size: 12px; color: var(--muted); text-align: center; }
+
+/* ---------- small phones (iPhone SE, 320–360px) ---------- */
+@media (max-width: 359px) {
+  .page { padding: 14px 14px 8px; gap: 16px; }
+  .tabs-scroll { margin: 0 -14px; padding: 0 14px; }
+  .tabbar a { font-size: 10px; }
+  .card, .hero, .balance-card { padding: 16px; }
+  .tiles, .pkg-grid, .stats { gap: 8px; }
+  .tile, .pkg { padding: 13px; }
+  .btn { padding: 0 14px; font-size: 14px; }
+  .row { padding: 12px 14px; }
+  .actions-grid { gap: 6px; }
+  .stepper button { width: 30px; height: 30px; }
+  .stepper span { min-width: 24px; }
+  .range-pair { gap: 4px; }
+  .searchbar { height: 54px; padding-left: 15px; }
+  .balance-card .acts svg { display: none; }
+  .balance-card .acts .btn { padding: 0 10px; }
+  .searchbar .go { width: 40px; height: 40px; }
+}
+
+/* ---------- tablets, desktop and landscape: keep a phone-width column ---------- */
+@media (min-width: 600px) {
+  .page { padding-top: 28px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --tabbar-h: 52px; }
+  .tabbar a { flex-direction: row; gap: 6px; font-size: 12px; }
+}
+
+/* preview frame */
+body.preview{background:#eef1f5;margin:0;padding:32px 16px;overflow-x:hidden}
+.preview > h1{font:800 28px/1.1 var(--font);letter-spacing:-.03em;text-align:center;margin:0 0 6px}
+.preview .lead{text-align:center;color:var(--text-2);margin:0 0 28px}
+.grid{display:flex;flex-wrap:wrap;gap:32px;justify-content:center}
+figure{margin:0}
+figcaption{font:700 15px var(--font);text-align:center;margin-bottom:10px;color:var(--text-2)}
+.phone{width:390px;max-width:calc(100vw - 32px);height:844px;border-radius:44px;background:#fff;box-shadow:0 0 0 10px #0b1220,0 30px 60px rgba(11,18,32,.25);overflow:hidden;position:relative;transform:translateZ(0)}
+.screen{height:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.screen .app{--safe-t:44px;min-height:100%}
+.screen .page{animation:none}
+</style></head><body class="preview">
+<h1>UserHunt</h1><p class="lead">Premium minimal · Gram Blue · снимок интерфейса</p>
+<div class="grid"><figure><figcaption>Главная</figcaption><div class="phone"><div class="screen"><div class="app"><div class="page"><div class="topbar"><div class="brand"><span class="brand-mark">@</span>UserHunt</div><button class="avatar" aria-label="Профиль">А</button></div><div><h1 class="page-title">Привет, Алексей</h1><p class="page-sub">Найдите короткий и красивый username в Telegram</p></div><form><div class="searchbar "><span class="at">@</span><input placeholder="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="40" aria-label="Быстрая проверка" value=""><button type="submit" class="go" disabled="" aria-label="Проверить"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></div><div class="hint searchbar-hint">Проверка стоит 1 запрос</div></form><div class="balance-card"><div style="position: relative; z-index: 1;"><div class="lbl">Баланс</div><div class="val">27<small>запросов</small></div></div><div class="acts"><button class="btn primary sm  "><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"></path></svg> Купить запросы</button><button class="btn ghost sm  "><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg> История</button></div></div><div class="section-title">Инструменты</div><div class="tiles"><button class="tile"><div class="row-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></div><div><div class="t">Автопоиск</div><div class="s">По длине, буквам и цифрам</div></div></button><button class="tile"><div class="row-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 11-11"></path><path d="m14 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"></path><path d="M19 12v2M18 13h2"></path></svg></div><div><div class="t">Генератор</div><div class="s">Красивые комбинации</div></div></button><button class="tile"><div class="row-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg></div><div><div class="t">Мониторинг</div><div class="s">1 из 1 слотов</div></div></button><button class="tile"><div class="row-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"></path></svg></div><div><div class="t">Купить запросы</div><div class="s">Оплата Telegram Stars</div></div></button></div><div class="section-title">Последние поиски</div><div style="display: flex; flex-direction: column; gap: 10px;"><div class="skeleton" style="height: 60px;"></div><div class="skeleton" style="height: 60px;"></div></div></div><div class="tabbar"><nav><a aria-current="page" class="active" href="#/" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-6h4v6"></path></svg>Главная</a><a class="" href="#/search" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Поиск</a><a class="" href="#/monitor" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg>Мониторинг</a><a class="" href="#/shop" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>Магазин</a><a class="" href="#/profile" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Профиль</a></nav></div></div></div></div></figure>
+<figure><figcaption>Поиск</figcaption><div class="phone"><div class="screen"><div class="app"><div class="page"><div class="page-head"><h1 class="page-title">Поиск</h1><button class="btn ghost icon" aria-label="История"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></button></div><div class="seg"><button type="button" class="on">Автопоиск</button><button type="button" class="">Генератор</button><button type="button" class="">Проверка</button></div><div class="card" style="display: flex; flex-direction: column; gap: 16px;"><div class="field"><span class="label">Категория</span><div class="seg"><button type="button" class="on">Обычные</button><button type="button" class="">Fragment</button><button type="button" class="">Все</button></div></div><div class="field"><div class="range-row"><span class="label">Длина</span><div class="range-pair"><div class="stepper"><button type="button" aria-label="-">−</button><span>5</span><button type="button" aria-label="+">+</button></div><span class="muted">—</span><div class="stepper"><button type="button" aria-label="-">−</button><span>6</span><button type="button" aria-label="+">+</button></div></div></div></div><div class="field"><span class="label">Символы</span><div class="chips"><button class="chip on">Буквы</button><button class="chip ">Буквы + цифры в конце</button><button class="chip ">Любые</button></div></div><label class="switch"><span>Разрешить «_»</span><input type="checkbox"><span class="track"></span></label><div class="row-gap"><div class="field"><label>Начинается с</label><input class="input " placeholder="a" autocapitalize="none" value=""></div><div class="field"><label>Заканчивается на</label><input class="input" placeholder="x" autocapitalize="none" value=""></div></div><div class="range-row"><span class="label">Найти свободных</span><div class="stepper"><button type="button" aria-label="-">−</button><span>5</span><button type="button" aria-label="+">+</button></div></div></div><div class="notice "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><div>Один поиск = 1 запрос, сколько бы вариантов ни проверялось (до 150).</div></div><button class="btn primary  block ">Начать поиск · 1 запрос</button></div><div class="tabbar"><nav><a class="" href="#/" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-6h4v6"></path></svg>Главная</a><a class="active" href="#/search" data-discover="true" aria-current="page"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Поиск</a><a class="" href="#/monitor" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg>Мониторинг</a><a class="" href="#/shop" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>Магазин</a><a class="" href="#/profile" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Профиль</a></nav></div></div></div></div></figure>
+<figure><figcaption>Карточка username</figcaption><div class="phone"><div class="screen"><div class="app"><div class="page"><div class="hero" style=""><div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;"><div style="min-width: 0px;"><div class="hero-name"><span class="at">@</span>durov</div><div class="u-meta" style="margin-top: 8px;"><span class="badge unchecked"><span class="dot"></span>Не проверен</span><span class="badge kind ">Обычный</span></div></div><div style="text-align: center;"><div class="score lg" title="Rare Score"><svg width="84" height="84"><circle cx="42" cy="42" r="38.5" stroke="#eef2f6" stroke-width="7" fill="none"></circle><circle cx="42" cy="42" r="38.5" stroke="#168de2" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="147.56060693911257 241.90263432641407"></circle></svg><b style="color: rgb(22, 141, 226);">61</b></div><div class="hint" style="margin-top: 4px; font-size: 11px;">Rare Score</div></div></div><dl class="kv"><dt>Последняя проверка</dt><dd>ещё не проверялся</dd></dl><div class="actions-grid"><button class="action "><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg>В избранное</button><button class="action on"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>Отслеживается</button><button class="action"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"></path><path d="m7 8 5-5 5 5"></path><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path></svg>Поделиться</button></div></div><button class="btn primary  block "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 4v7h-7"></path></svg> Проверить · 1 запрос</button></div><div class="tabbar"><nav><a class="" href="#/" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-6h4v6"></path></svg>Главная</a><a class="" href="#/search" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Поиск</a><a class="" href="#/monitor" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg>Мониторинг</a><a class="" href="#/shop" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>Магазин</a><a class="" href="#/profile" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Профиль</a></nav></div></div></div></div></figure>
+<figure><figcaption>Мониторинг</figcaption><div class="phone"><div class="screen"><div class="app"><div class="page"><div><h1 class="page-title">Мониторинг</h1><p class="page-sub">Проверяем каждые 5 минут и пишем в Telegram, когда статус меняется</p></div><div class="card tinted" style="display: flex; flex-direction: column; gap: 10px;"><div class="notice warn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><div>Разрешите боту писать вам, чтобы получать уведомления</div></div><button class="btn secondary   "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg> Разрешить уведомления</button></div><div class="card" style="display: flex; flex-direction: column; gap: 12px;"><div class="range-row"><span class="label">Слоты</span><b class="mono">1 из 1</b></div><div class="progress"><i style="width: 100%;"></i></div><div class="row-gap"><button class="btn primary   " disabled=""><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg> Добавить</button><button class="btn secondary   ">Купить слот · 50 ⭐</button></div><div class="hint center">Купленные слоты остаются навсегда</div></div><div class="list"><div class="row u-row"><div class="score sm" title="Rare Score"><svg width="44" height="44"><circle cx="22" cy="22" r="20" stroke="#eef2f6" stroke-width="4" fill="none"></circle><circle cx="22" cy="22" r="20" stroke="#168de2" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="76.65486074759096 125.66370614359172"></circle></svg><b style="color: rgb(22, 141, 226);">61</b></div><div class="grow"><div class="title u-name"><span class="u-at">@</span>durov</div><div class="u-meta"><span class="badge unchecked"><span class="dot"></span>Не проверен</span><span class="muted">ждёт первой проверки</span></div></div><button class="btn ghost icon" aria-label="Удалить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6"></path><path d="M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></div></div></div><div class="tabbar"><nav><a class="" href="#/" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-6h4v6"></path></svg>Главная</a><a class="" href="#/search" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Поиск</a><a class="active" href="#/monitor" data-discover="true" aria-current="page"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg>Мониторинг</a><a class="" href="#/shop" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>Магазин</a><a class="" href="#/profile" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Профиль</a></nav></div></div></div></div></figure>
+<figure><figcaption>Магазин</figcaption><div class="phone"><div class="screen"><div class="app"><div class="page"><div class="page-head"><h1 class="page-title">Магазин</h1><div style="text-align: right;"><div class="hint">На балансе</div><b class="mono">27 запросов</b></div></div><div class="section-title">Запросы</div><p class="hint" style="margin: -6px 4px 0px;">1 автопоиск или 1 ручная проверка = 1 запрос</p><div class="pkg-grid"><button class="pkg  "><div><div class="q">10</div><div class="ql">запросов</div></div><div><div class="p">50 ⭐</div><div class="pp">5 ⭐ за запрос</div></div></button><button class="pkg  "><div><div class="q">25</div><div class="ql">запросов</div></div><div><div class="p">100 ⭐</div><div class="pp">4 ⭐ за запрос</div></div></button><button class="pkg  "><div><div class="q">50</div><div class="ql">запросов</div></div><div><div class="p">175 ⭐</div><div class="pp">3.5 ⭐ за запрос</div></div></button><button class="pkg  "><div><div class="q">100</div><div class="ql">запросов</div></div><div><div class="p">300 ⭐</div><div class="pp">3 ⭐ за запрос</div></div></button><button class="pkg best wide"><span class="flag">Выгодно</span><div><div class="q">250</div><div class="ql">запросов</div></div><div style="text-align: right;"><div class="p">650 ⭐</div><div class="pp">2.6 ⭐ за запрос</div></div></button></div><div class="section-title">Слоты мониторинга</div><button class="pkg wide"><div style="display: flex; gap: 12px; align-items: center;"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg></div><div><div style="font-weight: 700;">Следующий слот #2</div><div class="pp">1 из 1</div></div></div><div class="p">50 ⭐</div></button><p class="hint" style="margin: -6px 4px 0px;">Первый слот бесплатный. Купленные слоты остаются навсегда.</p><div class="notice "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><div>Новым пользователям — 3 бесплатных запроса</div></div></div><div class="tabbar"><nav><a class="" href="#/" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-6h4v6"></path></svg>Главная</a><a class="" href="#/search" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Поиск</a><a class="" href="#/monitor" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg>Мониторинг</a><a class="active" href="#/shop" data-discover="true" aria-current="page"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>Магазин</a><a class="" href="#/profile" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Профиль</a></nav></div></div></div></div></figure>
+<figure><figcaption>Профиль</figcaption><div class="phone"><div class="screen"><div class="app"><div class="page"><div class="profile-head"><div class="avatar xl">А</div><div style="min-width: 0px;"><h1 class="page-title">Алексей</h1><div class="muted" style="margin-top: 4px;">@alex</div></div></div><div class="stats"><div class="stat"><div class="v">27</div><div class="l">запросов</div></div><div class="stat"><div class="v">1/1</div><div class="l">Слоты</div></div></div><div class="list"><button class="row"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></div><div class="grow"><div class="title">История поиска</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="chev"><path d="m9 6 6 6-6 6"></path></svg></button><button class="row"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"></path><path d="M9 8h6M9 12h6"></path></svg></div><div class="grow"><div class="title">История покупок</div><div class="sub">Движение запросов</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="chev"><path d="m9 6 6 6-6 6"></path></svg></button><button class="row"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></div><div class="grow"><div class="title">Избранное</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="chev"><path d="m9 6 6 6-6 6"></path></svg></button><button class="row"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg></div><div class="grow"><div class="title">Мониторинг</div><div class="sub">1 из 1</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="chev"><path d="m9 6 6 6-6 6"></path></svg></button><button class="row"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="5" rx="1"></rect><path d="M5 13v8h14v-8M12 8v13"></path><path d="M12 8S10 3 7.5 4.5 9 8 12 8Zm0 0s2-5 4.5-3.5S15 8 12 8Z"></path></svg></div><div class="grow"><div class="title">Пригласить друзей</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="chev"><path d="m9 6 6 6-6 6"></path></svg></button></div><div class="card" style="display: flex; flex-direction: column; gap: 14px;"><div style="display: flex; align-items: center; gap: 14px;"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"></path></svg></div><b>Язык</b></div><div class="seg"><button type="button" class="on">Русский</button><button type="button" class="">English</button></div></div><div class="list"><button class="row"><div class="row-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg></div><div class="grow"><div class="title">Админ-панель</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="chev"><path d="m9 6 6 6-6 6"></path></svg></button></div><p class="footnote">UserHunt · ID 777</p></div><div class="tabbar"><nav><a class="" href="#/" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-6h4v6"></path></svg>Главная</a><a class="" href="#/search" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Поиск</a><a class="" href="#/monitor" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><path d="M12 12 18 6"></path><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg>Мониторинг</a><a class="" href="#/shop" data-discover="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>Магазин</a><a class="active" href="#/profile" data-discover="true" aria-current="page"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Профиль</a></nav></div></div></div></div></figure></div></body></html>
