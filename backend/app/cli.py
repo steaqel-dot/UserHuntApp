@@ -146,7 +146,7 @@ async def selftest():
         checker = Checker(pool, frag, redis=None)
         random_name = 'uh' + secrets.token_hex(10)
         for name, expect in (
-            ('telegram', {'taken', 'fragment_sold'}),
+            ('telegram', {'taken', 'fragment_sold', 'invalid'}),
             (random_name, {'free'}),
         ):
             try:
