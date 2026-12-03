@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     # --- Telegram bot ---
     bot_token: str = Field(..., description='Token from @BotFather')
-    bot_username: str = 'UserHuntApp'
+    bot_username: str = ''  # empty = resolved from the token via getMe at startup
     mini_app_short_name: str = ''  # t.me/<bot>/<short_name>; empty = main Mini App (t.me/<bot>?startapp=)
     webhook_secret: str = Field(..., min_length=16, description='Secret for X-Telegram-Bot-Api-Secret-Token')
     # HTTPS origin where the Mini App is served. On Render it defaults to RENDER_EXTERNAL_URL.

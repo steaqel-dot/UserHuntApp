@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import admin, me, monitors, search, shop, usernames
 from app.bot.handlers import build_dispatcher
-from app.bot.instance import close_bot, get_bot
+from app.bot.instance import close_bot, get_bot, resolve_bot_username
 from app.config import get_settings
 from app.db import session as dbs
 from app.errors import AppError
@@ -42,6 +42,7 @@ async def configure_bot():
 async def lifespan(_: FastAPI):
     s = get_settings()
     os.makedirs(s.media_dir, exist_ok=True)
+    await resolve_bot_username()
     if os.getenv('SET_WEBHOOK_ON_START', '1') == '1':
         try:
             await configure_bot()

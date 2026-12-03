@@ -343,6 +343,9 @@ async def main():
     s = get_settings()
     if not s.tg_api_id or not s.tg_api_hash:
         raise SystemExit('TG_API_ID / TG_API_HASH are required for the checker (my.telegram.org)')
+    from app.bot.instance import resolve_bot_username
+
+    await resolve_bot_username()
     redis = await get_redis()
     S.pool = SessionPool()
     await S.pool.reload(force=True)
