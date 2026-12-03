@@ -1,3 +1,4 @@
+import hashlib
 import os
 from functools import lru_cache
 from typing import Annotated
@@ -77,6 +78,11 @@ class Settings(BaseSettings):
             if v.startswith(prefix):
                 return 'postgresql+asyncpg://' + v[len(prefix):]
         return v
+
+    @property
+    def webhook_token(self) -> str:
+        """Telegram allows only [A-Za-z0-9_-] in secret_token; Render's generated values are base64."""
+        return hashlib.sha256(self.webhook_secret.encode()).hexdigest()
 
     @property
     def public_origin(self) -> str:

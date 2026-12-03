@@ -30,7 +30,7 @@ async def configure_bot():
     bot = get_bot()
     await bot.set_webhook(
         f'{s.public_origin}/api/telegram/webhook',
-        secret_token=s.webhook_secret,
+        secret_token=s.webhook_token,
         allowed_updates=['message', 'pre_checkout_query'],
         drop_pending_updates=False,
     )
@@ -90,7 +90,7 @@ for r in (me.router, usernames.router, search.router, monitors.router, shop.rout
 
 @app.post('/api/telegram/webhook', include_in_schema=False)
 async def telegram_webhook(request: Request):
-    if request.headers.get('X-Telegram-Bot-Api-Secret-Token') != get_settings().webhook_secret:
+    if request.headers.get('X-Telegram-Bot-Api-Secret-Token') != get_settings().webhook_token:
         return JSONResponse({'ok': False}, status_code=403)
     update = Update.model_validate(await request.json(), context={'bot': get_bot()})
     # Exceptions propagate -> HTTP 500 -> Telegram retries; payment handling is idempotent.

@@ -1,5 +1,6 @@
 """End-to-end API flows on real PostgreSQL/Redis with fake Telegram + Fragment."""
 
+import re
 import uuid
 
 from sqlalchemy import func, select
@@ -300,6 +301,13 @@ async def test_admin(http):
 async def test_webhook_secret(http):
     r = await http.post('/api/telegram/webhook', json={'update_id': 1})
     assert r.status_code == 403
+    from app.config import get_settings
+
+    token = get_settings().webhook_token
+    assert re.fullmatch(r'[0-9a-f]{64}', token)
+    raw = get_settings().webhook_secret
+    r = await http.post('/api/telegram/webhook', json={'update_id': 1}, headers={'X-Telegram-Bot-Api-Secret-Token': raw})
+    assert r.status_code == 403  # Telegram sends the derived token, not the raw secret
 
 
 async def _redis():
