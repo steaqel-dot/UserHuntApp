@@ -549,6 +549,7 @@ async def test_search_prefilter_skips_account_calls(http, checker_env):
             return None
 
     w.S.checker.tme = FakeTme()
+    await _set_balance(uid, 60)
     try:
         body = {
             'mode': 'auto',
@@ -559,6 +560,7 @@ async def test_search_prefilter_skips_account_calls(http, checker_env):
                 'category': 'regular',
             },
             'target': 3,
+            'depth': 250,
         }
         job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
         before = len(client.calls)
@@ -566,7 +568,7 @@ async def test_search_prefilter_skips_account_calls(http, checker_env):
     finally:
         w.S.checker.tme = None
     st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
-    assert st['status'] == 'done' and st['found'] == 3
+    assert st['status'] == 'done' and st['found'] == 3, {k: st[k] for k in ('status', 'found', 'checked', 'max_checks', 'error', 'waiting_reason')}
     assert all(len(c['username']) % 2 == 1 and c['status'] == 'free' for c in st['results'])
     called = client.calls[before:]
     assert FakeTme.hits and not set(FakeTme.hits) & set(called)
