@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError } from '../api/client';
 import { useT, type TKey } from '../i18n';
@@ -22,11 +22,7 @@ export function Button({
   loading?: boolean;
 }) {
   return (
-    <button
-      className={`btn ${variant} ${size ?? ''} ${block ? 'block' : ''} ${className}`}
-      disabled={disabled || loading}
-      {...rest}
-    >
+    <button className={`btn ${variant} ${size ?? ''} ${block ? 'block' : ''} ${className}`} disabled={disabled || loading} {...rest}>
       {loading ? <span className="spinner" /> : children}
     </button>
   );
@@ -81,11 +77,48 @@ export function useErrorText() {
 
 // ---------- Sheet ----------
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; y0: number; t0: number; dy: number } | null>(null);
   if (!open) return null;
+
+  const setY = (y: number) => {
+    if (ref.current) ref.current.style.transform = y ? `translateY(${y}px)` : '';
+  };
+  // Pull the grabber down to close; let go early and it springs back.
+  const down = (e: React.PointerEvent) => {
+    drag.current = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    ref.current?.classList.remove('settle');
+    ref.current?.classList.add('dragging');
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const raw = e.clientY - d.y0;
+    d.dy = raw > 0 ? raw : raw / 6; // resist dragging upwards
+    setY(d.dy);
+  };
+  const up = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    const el = ref.current;
+    el?.classList.remove('dragging');
+    el?.classList.add('settle');
+    const speed = d.dy / Math.max(performance.now() - d.t0, 1);
+    if (d.dy > 110 || (d.dy > 30 && speed > 0.6)) {
+      setY(el?.offsetHeight ?? 600);
+      haptic.tap();
+      setTimeout(onClose, 220);
+    } else setY(0);
+  };
+
   return createPortal(
     <div className="overlay" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="grab" />
+      <div ref={ref} className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="grab-zone" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="grab" />
+        </div>
         {title && <h3>{title}</h3>}
         {children}
       </div>

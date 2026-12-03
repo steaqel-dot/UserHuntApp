@@ -61,7 +61,7 @@ const me = {
   photo_url: null,
   language: 'ru' as const,
   balance: 248,
-  monitor_slots: 3,
+  monitor_slots: 5,
   monitors_used: 3,
   favorites_count: 4,
   referral_code: 'a7k2m9qp',

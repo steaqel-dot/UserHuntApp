@@ -5,7 +5,7 @@
   --accent-600: #0e78c6;
   --accent-50: #eef6fe;
   --accent-100: #d9ecfc;
-  --bg: #ffffff;
+  --bg: #f7f9fc;
   --surface: #f4f6f9;
   --surface-2: #eaeef3;
   --card: #ffffff;
@@ -66,9 +66,15 @@ h1, h2, h3, p { margin: 0; }
   position: relative;
   isolation: isolate;
 }
-/* soft blue wash behind the top of every screen */
-.app::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 420px; pointer-events: none;
-  background: radial-gradient(70% 60% at 85% 0%, rgba(22, 141, 226, 0.10), transparent 70%), radial-gradient(60% 50% at 0% 10%, rgba(106, 92, 240, 0.06), transparent 70%); }
+/* living backdrop: soft colour blobs drifting slowly behind translucent cards */
+.app::before { content: ''; position: fixed; z-index: -1; inset: -25% -25% -10%; pointer-events: none;
+  background:
+    radial-gradient(32% 26% at 82% 8%, rgba(22, 141, 226, 0.22), transparent 70%),
+    radial-gradient(30% 24% at 10% 22%, rgba(124, 92, 255, 0.15), transparent 70%),
+    radial-gradient(34% 28% at 70% 62%, rgba(32, 201, 151, 0.12), transparent 70%),
+    radial-gradient(30% 26% at 18% 88%, rgba(255, 145, 77, 0.10), transparent 70%);
+  animation: aurora 28s ease-in-out infinite alternate; will-change: transform; }
+@keyframes aurora { 0% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(-4%, 3%, 0) rotate(8deg); } 100% { transform: translate3d(3%, -2%, 0) rotate(-6deg) scale(1.05); } }
 .page { min-width: 0; padding: 20px 20px 8px; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 /* sections rise in one after another when a screen opens */
 .page > * { animation: rise 0.45s var(--ease) both; }
@@ -393,3 +399,48 @@ textarea.input { height: auto; min-height: 96px; padding: 13px 15px; resize: ver
   .tabbar a { flex-direction: row; gap: 6px; font-size: 12px; }
   :root { --tabbar-gap: 6px; }
 }
+
+/* ---------- glass surfaces ---------- */
+:root {
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.66));
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 0 1px rgba(11, 18, 32, 0.045), 0 10px 30px rgba(30, 60, 120, 0.07);
+}
+.card, .list, .tile, .pkg, .stat { background: var(--glass); box-shadow: var(--glass-edge); }
+.card.tinted { background: rgba(244, 246, 249, 0.7); box-shadow: none; }
+.balance-card { background: radial-gradient(110% 90% at 100% 0%, rgba(196, 228, 253, 0.9) 0%, rgba(223, 240, 254, 0) 62%), radial-gradient(80% 80% at 0% 100%, rgba(124, 92, 255, 0.10), transparent 70%), var(--glass); box-shadow: var(--glass-edge), var(--glow); }
+.searchbar { background: rgba(255, 255, 255, 0.82); box-shadow: var(--glass-edge); }
+
+/* each tool tile gets its own colour glow in the corner */
+.tile { position: relative; overflow: hidden; isolation: isolate; }
+.tile::before { content: ''; position: absolute; z-index: -1; width: 140px; height: 140px; right: -50px; top: -60px; border-radius: 50%; background: radial-gradient(closest-side, var(--tc, rgba(22, 141, 226, 0.22)), transparent); transition: transform 0.5s var(--ease); }
+.tile:active::before { transform: scale(1.25); }
+.tiles > .tile:nth-child(2) { --tc: rgba(124, 92, 255, 0.2); }
+.tiles > .tile:nth-child(3) { --tc: rgba(32, 201, 151, 0.2); }
+.tiles > .tile:nth-child(4) { --tc: rgba(255, 176, 32, 0.22); }
+.tiles > .tile:nth-child(2) .row-icon { background: linear-gradient(150deg, #f4f1ff, #e7e0ff); color: #6a5cf0; }
+.tiles > .tile:nth-child(3) .row-icon { background: linear-gradient(150deg, #eefcf6, #d6f5e9); color: #12a079; }
+.tiles > .tile:nth-child(4) .row-icon { background: linear-gradient(150deg, #fff8ea, #ffecc4); color: #d98a00; }
+
+/* ---------- liquid glass tab bar (drag the lens across tabs) ---------- */
+.tabbar { background: rgba(255, 255, 255, 0.5); -webkit-backdrop-filter: blur(24px) saturate(2) brightness(1.04); backdrop-filter: blur(24px) saturate(2) brightness(1.04);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0 0 0.5px rgba(11, 18, 32, 0.08), 0 16px 40px rgba(20, 40, 90, 0.16);
+  touch-action: none; user-select: none; -webkit-user-select: none; }
+.tabbar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 45%), radial-gradient(60% 120% at 50% 120%, rgba(22, 141, 226, 0.08), transparent 70%); }
+.tabbar .pill { background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(226, 240, 253, 0.75));
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 6px rgba(22, 141, 226, 0.10), inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 4px 14px rgba(22, 141, 226, 0.16), 0 1px 2px rgba(11, 18, 32, 0.08);
+  transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1), scale 0.3s var(--ease), box-shadow 0.3s; }
+.tabbar .pill.drag { transform: translateX(var(--x, 0px)); transition: scale 0.3s var(--ease), box-shadow 0.3s; scale: 1.12 1.2;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 55%), linear-gradient(180deg, rgba(214, 235, 253, 0.75), rgba(190, 222, 250, 0.55));
+  -webkit-backdrop-filter: blur(2px) saturate(2) brightness(1.06); backdrop-filter: blur(2px) saturate(2) brightness(1.06);
+  box-shadow: inset 0 1.5px 1px #fff, inset 0 -4px 10px rgba(22, 141, 226, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(22, 141, 226, 0.12), 0 12px 30px rgba(22, 141, 226, 0.3); }
+.tabbar.dragging a.active:not(.hover) { color: var(--muted); }
+.tabbar a.hover { color: var(--accent); }
+.tabbar a.hover svg { transform: scale(1.12); }
+
+/* ---------- sheet: drag the grabber down to close ---------- */
+.sheet { touch-action: pan-y; }
+.sheet .grab-zone { margin: -8px -20px 0; padding: 10px 0 6px; cursor: grab; touch-action: none; }
+.sheet .grab-zone .grab { margin: 0 auto; }
+.sheet.dragging { animation: none; transition: none; }
+.sheet.settle { transition: transform 0.35s cubic-bezier(0.25, 1.15, 0.5, 1); }
