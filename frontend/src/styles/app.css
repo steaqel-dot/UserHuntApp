@@ -455,3 +455,5 @@ html:has(.overlay), html:has(.overlay) body { overflow: hidden; overscroll-behav
 html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:has(.overlay) .brand-mark { animation-play-state: paused; }
 .sheet { touch-action: pan-y; overscroll-behavior: contain; }
 .sheet input, .sheet textarea { touch-action: manipulation; -webkit-user-select: text; user-select: text; }
+.add-session-head { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px -4px 0; }
+.add-session-head h3 { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; }

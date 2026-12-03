@@ -17,7 +17,7 @@ import {
   useSessionLogin,
 } from '../../api/hooks';
 import type { AdminGrantResult, AdminPrices, AdminUser } from '../../api/types';
-import { IPlus, ITrash } from '../../components/Icons';
+import { IPlus, ITrash, IX } from '../../components/Icons';
 import { StatusBadge } from '../../components/username';
 import { Button, ErrorState, Loading, Notice, Seg, Sheet, Switch, useErrorText, useToast } from '../../components/ui';
 import { useT, type TKey } from '../../i18n';
@@ -546,9 +546,13 @@ function Sessions() {
   return (
     <>
       <Notice>{t('admin.sessionsHint', { n: live })}</Notice>
-      <Button block onClick={() => setAdding(true)}>
-        <IPlus size={18} /> {t('admin.sessAdd')}
-      </Button>
+      {adding ? (
+        <AddSession onClose={() => setAdding(false)} />
+      ) : (
+        <Button block onClick={() => setAdding(true)}>
+          <IPlus size={18} /> {t('admin.sessAdd')}
+        </Button>
+      )}
       {q.data.length > 0 && (
         <div className="list">
           {q.data.map((s) => (
@@ -569,29 +573,49 @@ function Sessions() {
           ))}
         </div>
       )}
-      <AddSession open={adding} onClose={() => setAdding(false)} />
     </>
   );
 }
 
 /** Log a service account in: phone -> code from Telegram -> 2FA password (if the account has one). */
-function AddSession({ open, onClose }: { open: boolean; onClose: () => void }) {
+// Rendered inline on the page (not in a sheet): no fixed layers that jump when the keyboard opens or the
+// app comes back from Telegram with the code. Progress survives a reload in the same Telegram session.
+const LOGIN_KEY = 'uh-session-login';
+
+function AddSession({ onClose }: { onClose: () => void }) {
   const { t } = useT();
   const login = useSessionLogin();
   const toast = useToast();
   const errText = useErrorText();
-  const [step, setStep] = useState<'phone' | 'code' | 'password'>('phone');
-  const [flow, setFlow] = useState('');
-  const [masked, setMasked] = useState('');
+  const saved = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(LOGIN_KEY) || 'null') as { step: 'code' | 'password'; flow: string; masked: string } | null;
+    } catch {
+      return null;
+    }
+  })();
+  const [step, setStep] = useState<'phone' | 'code' | 'password'>(saved?.step ?? 'phone');
+  const [flow, setFlow] = useState(saved?.flow ?? '');
+  const [masked, setMasked] = useState(saved?.masked ?? '');
   const [value, setValue] = useState('');
 
   useEffect(() => {
-    if (open) {
-      setStep('phone');
-      setValue('');
-      setFlow('');
+    try {
+      if (step === 'phone') sessionStorage.removeItem(LOGIN_KEY);
+      else sessionStorage.setItem(LOGIN_KEY, JSON.stringify({ step, flow, masked }));
+    } catch {
+      /* storage blocked: progress just does not survive a reload */
     }
-  }, [open]);
+  }, [step, flow, masked]);
+
+  const close = () => {
+    try {
+      sessionStorage.removeItem(LOGIN_KEY);
+    } catch {
+      /* ignore */
+    }
+    onClose();
+  };
 
   async function next() {
     try {
@@ -603,7 +627,7 @@ function AddSession({ open, onClose }: { open: boolean; onClose: () => void }) {
         haptic.success();
         toast(t('admin.sessAdded', { phone: r.phone_masked }), 'success');
         if (r.has_username) toast(t('admin.sessHasUsername'), 'error');
-        onClose();
+        close();
       } else setStep(r.next);
     } catch (e) {
       haptic.error();
@@ -614,7 +638,13 @@ function AddSession({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   const ready = step === 'phone' ? value.replace(/\D/g, '').length >= 7 : step === 'code' ? value.replace(/\D/g, '').length >= 5 : value.length > 0;
   return (
-    <Sheet open={open} onClose={onClose} title={t('admin.sessAdd')}>
+    <div className="card add-session" data-no-reload style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="add-session-head">
+        <h3>{t('admin.sessAdd')}</h3>
+        <button className="btn ghost icon" aria-label={t('common.cancel')} onClick={close}>
+          <IX size={18} />
+        </button>
+      </div>
       <div className="steps" aria-hidden>
         {(['phone', 'code', 'password'] as const).map((s, i) => (
           <span key={s} className={['phone', 'code', 'password'].indexOf(step) >= i ? 'on' : ''} />
@@ -624,11 +654,10 @@ function AddSession({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="field">
         <label>{t(step === 'phone' ? 'admin.sessPhone' : step === 'code' ? 'admin.sessCode' : 'admin.sessPassword')}</label>
         <input
-          key={step}
           className="input"
-          type={step === 'password' ? 'password' : 'tel'}
+          type={step === 'password' ? 'password' : 'text'}
           inputMode={step === 'password' ? undefined : step === 'code' ? 'numeric' : 'tel'}
-          autoComplete={step === 'code' ? 'one-time-code' : 'off'}
+          autoComplete="off"
           placeholder={step === 'phone' ? '+7 999 123-45-67' : step === 'code' ? '12345' : ''}
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -641,6 +670,6 @@ function AddSession({ open, onClose }: { open: boolean; onClose: () => void }) {
       <Button block disabled={!ready} loading={login.isPending} onClick={next}>
         {t(step === 'phone' ? 'admin.sessSendCode' : 'admin.sessContinue')}
       </Button>
-    </Sheet>
+    </div>
   );
 }

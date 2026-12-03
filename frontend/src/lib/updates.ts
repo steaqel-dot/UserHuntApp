@@ -18,8 +18,9 @@ async function check() {
     // Never loop: reload at most once per published build.
     if (sessionStorage.getItem(FLAG) === build) return;
     sessionStorage.setItem(FLAG, build);
-    // Do not interrupt typing; try again on the next foreground.
-    if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) {
+    // Do not interrupt typing or a multi-step form; try again on the next foreground.
+    const busy = document.querySelector('[data-no-reload]');
+    if (busy || document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) {
       sessionStorage.removeItem(FLAG);
       return;
     }
