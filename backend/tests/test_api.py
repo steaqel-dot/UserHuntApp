@@ -124,6 +124,8 @@ async def test_search_resumes_without_recharge(http, checker_env):
     assert st['status'] == 'running' and st['waiting_until'] is not None
     checked_first = st['checked']
     assert checked_first == 1
+    # live scanner shows only names that were really checked
+    assert [r['username'] for r in st['recent']] == client.calls[calls_before:][:1]
 
     # recover and resume from the cursor
     client.flood_all = False
@@ -252,11 +254,24 @@ async def test_monitoring_notifies_on_change(http, checker_env, fake_bot):
     await w.monitor_once()
     assert len(fake_bot.sent) == sent_before + 1
     assert fake_bot.sent[-1][0] == uid and 'watchme' in fake_bot.sent[-1][1]
+    # good news comes as the card image with a 🎉 effect
+    assert fake_bot.photos and fake_bot.photos[-1][0] == uid and fake_bot.kw[-1].get('message_effect_id')
     async with sessionmaker()() as db:
         assert (await db.execute(select(func.count()).select_from(MonitorEvent))).scalar_one() >= 1
 
     assert (await http.delete('/api/monitors/watchme', headers=auth(uid))).status_code == 204
     assert (await http.get('/api/monitors', headers=auth(uid))).json()['slots_used'] == 0
+
+
+async def test_effect_falls_back_to_plain_text(http, fake_bot):
+    from app.services import notifier
+
+    fake_bot.reject_effects = True
+    try:
+        assert await notifier.send(9301, 'hello', 'ru', effect='party') is None
+        assert fake_bot.sent[-1] == (9301, 'hello') and 'message_effect_id' not in fake_bot.kw[-1]
+    finally:
+        fake_bot.reject_effects = False
 
 
 async def test_favorites_share_language(http, fake_bot):

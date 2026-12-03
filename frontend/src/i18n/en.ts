@@ -119,6 +119,8 @@ export const en: Dict = {
   'job.stopConfirm': 'Stop the search? Results are kept, the request is not refunded.',
   'job.waiting': 'Telegram rate-limited checks. Resuming automatically at {time}.',
   'job.waitingService': 'Checking is temporarily unavailable. The search resumes automatically around {time}; your request is kept.',
+  'job.scanning': "Checking right now",
+  'job.scanWait': "Waiting for the first checks…",
   'job.found': 'Found',
   'job.noneYet': 'Available usernames will appear here',
   'job.noneFound': 'No available variants for these filters. Try relaxing them.',

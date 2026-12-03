@@ -60,7 +60,7 @@ async def patch_me(body: MePatch, u: User = Depends(active_user), db: AsyncSessi
 @router.post('/me/notifications')
 async def enable_notifications(u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
     """Verifies the bot can actually write to the user by sending a real message."""
-    err = await notifier.send(u.id, notifier.tr(u.language)['notify_on'], u.language)
+    err = await notifier.send(u.id, notifier.tr(u.language)['notify_on'], u.language, effect='like')
     if err:
         raise AppError('NOTIFY_FORBIDDEN', 'Open the bot chat and press Start, then try again', status=409, details=err)
     u.can_notify = True

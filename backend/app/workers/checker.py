@@ -21,6 +21,7 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from arq.worker import Worker, func
 from sqlalchemy import and_, or_, select, update
@@ -108,6 +109,9 @@ async def run_search(ctx, job_id: str):
             await redis.delete(lock_key)
 
 
+RECENT_KEEP = 8
+
+
 async def _run_search(jid: uuid.UUID, redis, lock_key: str):
     s = get_settings()
     async with sessionmaker()() as db:
@@ -177,6 +181,13 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
                 job.found += 1
             await db.commit()
             await redis.expire(lock_key, 120)
+            try:
+                key = f'job:{job.id}:recent'
+                await redis.lpush(key, json.dumps([u, out.status]))
+                await redis.ltrim(key, 0, RECENT_KEEP - 1)
+                await redis.expire(key, 3600)
+            except Exception:  # noqa: BLE001 — cosmetic only
+                pass
 
         await db.refresh(job)
         if job.status == JobStatus.running:
@@ -273,11 +284,32 @@ async def _apply_monitor_result(username: str, out, interval: int):
                     text = tr['change'].format(u=username, old=tr['status'].get(old_status.value if old_status else None, ''), new=tr['status'].get(status_to_store.value, status_to_store.value))
                 else:
                     text = tr['price'].format(u=username, old=f'{old_price:,.0f}'.replace(',', ' '), new=f'{new_price:,.0f}'.replace(',', ' '))
+                good = changed and status_to_store in (UStatus.free, UStatus.fragment_available)
                 if user.can_notify and not user.is_blocked:
-                    notify.append((user.id, user.language, text))
+                    notify.append((user.id, user.language, text, good))
         await db.commit()
-    for uid, lang, text in notify:
-        await notifier.send(uid, text, lang, f'u_{username}')
+    images: dict[str, bytes | None] = {}
+    for uid, lang, text, good in notify:
+        photo = None
+        if good:
+            if lang not in images:
+                images[lang] = await _card_png(username, uid, lang)
+            photo = images[lang]
+        await notifier.send(uid, text, lang, f'u_{username}', effect='party' if good else None, photo=photo)
+
+
+async def _card_png(username: str, user_id: int, lang: str) -> bytes | None:
+    """The same share card as in the app, attached to 'username is available' notifications."""
+    try:
+        from app.services import card_image
+
+        async with sessionmaker()() as db:
+            card = await records.card(db, user_id, username)
+        rel = await asyncio.to_thread(card_image.render, card, lang)
+        return (Path(get_settings().media_dir) / rel).read_bytes()
+    except Exception:  # noqa: BLE001 — the text notification is what matters
+        log.exception('card image for %s failed', username)
+        return None
 
 
 async def monitor_loop():

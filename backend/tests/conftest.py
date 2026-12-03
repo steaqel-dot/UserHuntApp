@@ -57,6 +57,9 @@ class FakeBot:
         self.refunds: list[tuple[int, str]] = []
         self.prepared: list[dict] = []
         self.forbidden: set[int] = set()
+        self.photos: list[tuple[int, str, dict]] = []
+        self.kw: list[dict] = []
+        self.reject_effects = False
 
     async def send_message(self, chat_id, text, **kw):
         if chat_id in self.forbidden:
@@ -64,7 +67,18 @@ class FakeBot:
             from aiogram.methods import SendMessage
 
             raise TelegramForbiddenError(method=SendMessage(chat_id=chat_id, text=text), message='bot was blocked by the user')
+        if self.reject_effects and kw.get('message_effect_id'):
+            from aiogram.exceptions import TelegramBadRequest
+            from aiogram.methods import SendMessage
+
+            raise TelegramBadRequest(method=SendMessage(chat_id=chat_id, text=text), message='Bad Request: EFFECT_ID_INVALID')
         self.sent.append((chat_id, text))
+        self.kw.append(kw)
+
+    async def send_photo(self, chat_id, photo, caption=None, **kw):
+        self.photos.append((chat_id, caption, kw))
+        self.sent.append((chat_id, caption))
+        self.kw.append(kw)
 
     async def create_invoice_link(self, **kw):
         self.invoices.append(kw)

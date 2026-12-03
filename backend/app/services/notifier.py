@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
 from sqlalchemy import update
 
 from app.bot.instance import get_bot
@@ -61,6 +61,13 @@ TEXTS = {
 }
 
 
+# Telegram message effects (Bot API 7.4, private chats only). Used sparingly for good news.
+EFFECTS = {
+    'party': '5046509860389126442',  # 🎉
+    'like': '5107584321108051014',  # 👍
+}
+
+
 def tr(lang: str) -> dict:
     return TEXTS.get(lang, TEXTS['en'])
 
@@ -70,10 +77,36 @@ def open_button(lang: str, start_param: str | None = None) -> InlineKeyboardMark
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=tr(lang)['open'], url=url)]])
 
 
-async def send(user_id: int, text: str, lang: str = 'ru', start_param: str | None = None) -> str | None:
-    """Returns None on success or an error string."""
+async def _deliver(user_id: int, text: str, markup, effect_id: str | None, photo: bytes | None):
+    bot = get_bot()
+    kw = {'reply_markup': markup}
+    if effect_id:
+        kw['message_effect_id'] = effect_id
+    if photo:
+        await bot.send_photo(user_id, BufferedInputFile(photo, 'userhunt.png'), caption=text, **kw)
+    else:
+        await bot.send_message(user_id, text, disable_web_page_preview=True, **kw)
+
+
+async def send(
+    user_id: int,
+    text: str,
+    lang: str = 'ru',
+    start_param: str | None = None,
+    effect: str | None = None,
+    photo: bytes | None = None,
+) -> str | None:
+    """Returns None on success or an error string. `effect` adds a Telegram message effect,
+    `photo` sends the text as the caption of an image; both fall back to plain text."""
+    markup = open_button(lang, start_param)
     try:
-        await get_bot().send_message(user_id, text, reply_markup=open_button(lang, start_param), disable_web_page_preview=True)
+        try:
+            await _deliver(user_id, text, markup, EFFECTS.get(effect or ''), photo)
+        except TelegramBadRequest as e:
+            if not (effect or photo):
+                raise
+            log.warning('rich notification to %s failed (%s); sending plain text', user_id, e.message)
+            await _deliver(user_id, text, markup, None, None)
         return None
     except TelegramForbiddenError as e:
         # user blocked the bot / never started it

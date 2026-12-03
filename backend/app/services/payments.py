@@ -135,7 +135,7 @@ async def on_successful_payment(user_id: int, payload: str, charge_id: str, curr
                 notify.append((ref.id, ref.language, notifier.tr(ref.language)['ref_buy'].format(n=bonus)))
         await db.commit()
     for uid, lang, text in notify:
-        await notifier.send(uid, text, lang)
+        await notifier.send(uid, text, lang, effect='party')
 
 
 async def refund(db: AsyncSession, order: Order) -> Order:

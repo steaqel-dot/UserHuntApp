@@ -151,7 +151,7 @@ async def grant(body: GrantIn, key: str = Depends(idem_key), admin: User = Depen
     await db.refresh(u)
     notified = False
     if row is not None and body.notify and row.delta > 0:
-        err = await notifier.send(u.id, notifier.tr(u.language)['granted'].format(n=row.delta, balance=u.balance), u.language)
+        err = await notifier.send(u.id, notifier.tr(u.language)['granted'].format(n=row.delta, balance=u.balance), u.language, effect='party')
         notified = err is None
     return {'user': user_dict(u), 'applied': row.delta if row is not None else 0, 'replay': row is None, 'notified': notified}
 

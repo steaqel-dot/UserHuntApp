@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import random
 import uuid
@@ -126,7 +127,14 @@ async def get_search(job_id: str, u: User = Depends(active_user), db: AsyncSessi
     ).all()
     names = [r.SearchResult.username for r in rows]
     checks = {r.SearchResult.username: r.Check for r in rows}
-    return job_dict(job, await records.cards(db, u.id, names, checks))
+    recent = []
+    if job.status in (JobStatus.queued, JobStatus.running):
+        try:
+            raw = await (await get_redis()).lrange(f'job:{job.id}:recent', 0, -1)
+            recent = [{'username': n, 'status': s} for n, s in (json.loads(x) for x in raw)]
+        except Exception:  # noqa: BLE001 — the scanner is cosmetic
+            recent = []
+    return job_dict(job, await records.cards(db, u.id, names, checks), recent)
 
 
 @router.post('/search/{job_id}/stop')

@@ -95,6 +95,8 @@ export interface SearchJob {
   created_at: string;
   finished_at: string | null;
   results: UsernameCard[];
+  /** Last names the checker really checked for this search (newest first), only while active. */
+  recent: { username: string; status: UsernameStatus }[];
 }
 
 export interface Page<T> {

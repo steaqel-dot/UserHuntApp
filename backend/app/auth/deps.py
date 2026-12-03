@@ -84,7 +84,7 @@ async def current_user(request: Request, db: AsyncSession = Depends(get_db)) -> 
         await db.commit()
         if referrer_notify:
             rid, rlang, bonus = referrer_notify
-            await notifier.send(rid, notifier.tr(rlang)['ref_join'].format(n=bonus), rlang)
+            await notifier.send(rid, notifier.tr(rlang)['ref_join'].format(n=bonus), rlang, effect='party')
 
     user = await db.get(User, tu.id)
     assert user is not None

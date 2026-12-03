@@ -1,3 +1,4 @@
+import { useCountUp } from '../lib/motion';
 import { useNavigate } from 'react-router-dom';
 import type { UsernameCard, UsernameStatus } from '../api/types';
 import { useT } from '../i18n';
@@ -28,11 +29,14 @@ function scoreColor(n: number) {
 }
 
 export function RareScore({ value, size = 'sm' }: { value: number; size?: 'sm' | 'lg' }) {
+  const v = Math.max(1, Math.min(100, Math.round(value)));
+  // the large ring fills up and counts on mount; small ones in lists stay static
+  const counted = useCountUp(v, 900);
+  const shown = size === 'lg' ? counted : v;
   const d = size === 'lg' ? 84 : 44;
   const sw = size === 'lg' ? 7 : 4;
   const r = (d - sw) / 2;
   const c = 2 * Math.PI * r;
-  const v = Math.max(1, Math.min(100, Math.round(value)));
   return (
     <div className={`score ${size}`} title="Rare Score">
       <svg width={d} height={d}>
@@ -45,10 +49,10 @@ export function RareScore({ value, size = 'sm' }: { value: number; size?: 'sm' |
           strokeWidth={sw}
           fill="none"
           strokeLinecap="round"
-          strokeDasharray={`${(c * v) / 100} ${c}`}
+          strokeDasharray={`${(c * shown) / 100} ${c}`}
         />
       </svg>
-      <b style={{ color: scoreColor(v) }}>{v}</b>
+      <b style={{ color: scoreColor(v) }}>{shown}</b>
     </div>
   );
 }
