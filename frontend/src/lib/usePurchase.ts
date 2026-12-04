@@ -29,11 +29,13 @@ export function usePurchase() {
   const { t } = useT();
   const [busy, setBusy] = useState<string | null>(null);
 
+  /** Telegram already took the stars: ask the server to confirm the order (it looks the payment
+   * up in Telegram itself if the confirmation has not arrived yet) until it is credited. */
   async function waitPaid(orderId: string): Promise<Order | null> {
-    for (let i = 0; i < 20; i++) {
-      const o = await api<Order>(`/orders/${orderId}`);
-      if (o.status !== 'created') return o;
-      await new Promise((r) => setTimeout(r, 1500));
+    for (let i = 0; i < 30; i++) {
+      const o = await api<Order>(`/orders/${orderId}/sync`, { method: 'POST' }).catch(() => null);
+      if (o && o.status !== 'created') return o;
+      await new Promise((r) => setTimeout(r, i < 5 ? 800 : 2000));
     }
     return null;
   }

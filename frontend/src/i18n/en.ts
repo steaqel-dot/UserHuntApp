@@ -372,6 +372,8 @@ export const en: Dict = {
   'admin.reconcile': 'Reconcile with Telegram',
   'admin.reconcileDone': 'Checked {seen}, credited {n}',
   'admin.reconcileLast': 'Auto-check: {ago}, credited {n}',
+  'admin.pollingOk': 'The bot fetches payments from Telegram itself (polling)',
+  'admin.pollingBlocked': 'A webhook is set — restart the server to remove it',
   'admin.payments': 'Payments',
   'admin.prices': 'Prices',
   'admin.searches': 'Searches',

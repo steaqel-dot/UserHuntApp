@@ -11,7 +11,7 @@ Telegram Mini App для поиска, генерации и мониторин�
 
 ```
  Telegram ──initData──▶ web (Caddy: статика Mini App, HTTPS)
-                         ├─ /api, /media ─▶ api (FastAPI, webhook бота, Stars)
+                         ├─ /api, /media ─▶ api (FastAPI, бот, Stars)
                          │                   │  arq-задачи через Redis
                          │                   ▼
                          │                checker (единственный владелец MTProto-сессий:
@@ -46,7 +46,7 @@ Render даёт HTTPS-адрес `https://<имя>.onrender.com`, домен п�
 
 | Сервис | Что делает | План |
 |---|---|---|
-| `userhunt` (web) | API, webhook бота, оплата и сам Mini App | Starter (не засыпает) |
+| `userhunt` (web) | API, бот (сам забирает обновления у Telegram), оплата и сам Mini App | Starter (не засыпает) |
 | `userhunt-checker` (worker) | проверки username, поиск, мониторинг | Starter |
 | `userhunt-db` | PostgreSQL | Basic 256 MB |
 | `userhunt-redis` | очередь задач (Key Value) | Free |
@@ -115,10 +115,15 @@ cp .env.example .env
 
 ```bash
 docker compose up -d --build
-docker compose logs -f api      # ждём "webhook set to https://<домен>/api/telegram/webhook"
+docker compose logs -f api      # ждём "bot: polling for updates"
 ```
 
-При старте API применяет миграции БД, регистрирует webhook бота и кнопку меню «UserHunt».
+При старте API применяет миграции БД, ставит кнопку меню «UserHunt» и начинает сам забирать
+обновления бота у Telegram (`BOT_MODE=polling`, по умолчанию) — оплата, `/start` и ответы поддержки
+приходят без webhook и публичного адреса. `BOT_MODE=webhook` включает старый режим через
+`/api/telegram/webhook`. В обоих режимах раз в минуту и сразу после оплаты сервер сверяет заказы
+со списком Star-транзакций бота, так что оплаченное зачисляется, даже если обновление потерялось.
+Один токен бота нельзя одновременно опрашивать из двух мест: не запускайте этого бота ещё где-то.
 Caddy сам получает HTTPS-сертификат для `DOMAIN`.
 
 ### 4. Служебные аккаунты для проверок

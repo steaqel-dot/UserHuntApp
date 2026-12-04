@@ -409,7 +409,9 @@ function PayHealthCard() {
   const errText = useErrorText();
   const w = q.data?.webhook;
   const last = q.data?.last_reconcile;
-  const bad = !!w && (!!w.error || !w.url || !!w.last_error_message);
+  const polling = w?.mode === 'polling';
+  // in polling mode Telegram keeps no webhook: an empty URL is expected, a leftover one would block getUpdates
+  const bad = !!w && (!!w.error || (polling ? !!w.url : !w.url || !!w.last_error_message));
   return (
     <div className={`card pay-health ${bad ? 'bad' : 'ok'}`}>
       <b>{t('admin.payHealth')}</b>
@@ -419,9 +421,18 @@ function PayHealthCard() {
         <>
           <span className="st">
             <i />
-            {w?.error ?? (!w?.url ? t('admin.webhookNoUrl') : w.last_error_message ? `${t('admin.webhookErr')}: ${w.last_error_message}` : t('admin.webhookOk'))}
+            {w?.error ??
+              (polling
+                ? w?.url
+                  ? t('admin.pollingBlocked')
+                  : t('admin.pollingOk')
+                : !w?.url
+                  ? t('admin.webhookNoUrl')
+                  : w.last_error_message
+                    ? `${t('admin.webhookErr')}: ${w.last_error_message}`
+                    : t('admin.webhookOk'))}
           </span>
-          {w?.last_error_date && <small className="muted">{dateTime(w.last_error_date, lang)}</small>}
+          {!polling && w?.last_error_date && <small className="muted">{dateTime(w.last_error_date, lang)}</small>}
           {!!w?.pending_update_count && <small className="muted">{t('admin.webhookPending', { n: w.pending_update_count })}</small>}
           {last && <small className="muted">{t('admin.reconcileLast', { ago: relTime(new Date(last.at * 1000).toISOString(), lang), n: last.credited })}</small>}
         </>
