@@ -983,6 +983,7 @@ async def test_usdt_topup_end_to_end(http, chain):
     assert (await me(http, uid))['balance'] == start + 100
     o_ = (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()
     assert o_['currency'] == 'USDT' and o_['amount_crypto'] == '1.5' and o_['status'] == 'paid'
+    assert (await http.get('/api/orders/summary', headers=auth(uid))).json() == {'total': 100, 'stars': 0, 'gram': 0, 'usdt': 100}
     # the same comment paid in GRAM does not complete a USDT order (and it is already paid anyway)
     chain['txs'][:] = [gram_tx('g9', comment, 10**9)]
     assert (await ton.poll())['credited'] == 0

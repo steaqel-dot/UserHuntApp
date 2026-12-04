@@ -30,7 +30,7 @@ export const coinsUp = (v: number, a: CryptoAsset) => {
 const short = (a: string) =>
   a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a;
 
-function Logo({ m, size = 30 }: { m: Method; size?: number }) {
+export function Logo({ m, size = 30 }: { m: Method; size?: number }) {
   return (
     <span className={`pc-logo ${m}`} style={{ width: size, height: size }}>
       {m === "gram" ? (
