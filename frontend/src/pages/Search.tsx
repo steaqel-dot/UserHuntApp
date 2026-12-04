@@ -5,7 +5,7 @@ import { useCreateSearch, useShop } from '../api/hooks';
 import type { CharKind, GeneratorPattern, SearchFilters } from '../api/types';
 import { IHistory } from '../components/Icons';
 import { UsernameCheckForm } from '../components/UsernameInput';
-import { Seg, Stepper, Switch, useErrorText, useToast } from '../components/ui';
+import { Seg, Switch, useErrorText, useToast } from '../components/ui';
 import { useT, type TKey } from '../i18n';
 import { haptic } from '../lib/telegram';
 import { useQuickCheck } from '../lib/useQuickCheck';
@@ -13,6 +13,7 @@ import { useQuickCheck } from '../lib/useQuickCheck';
 type Tab = 'auto' | 'manual' | 'generator';
 const BUBBLES = ['velum', 'nyxon', 'kairo', 'lumio', 'orbax'];
 const MODE_TARGETS = [3, 5, 10, 20];
+const CUSTOM_TARGET = 5; // «Свой режим» only changes the depth
 const MODE_ICON = ['⚡', '🎯', '🔥', '🚀'];
 const SUGGEST = ['cat', 'neo', 'pro', 'max', 'art'];
 
@@ -52,7 +53,6 @@ export default function Search() {
   const [f, setF] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [pattern, setPattern] = useState<GeneratorPattern>('pronounceable');
   const carRef = useRef<HTMLDivElement>(null);
-  const [target, setTarget] = useState(5);
   const [depth, setDepth] = useState(0); // custom mode: 0 = cheapest tier until the shop settings load
   const [mode, setMode] = useState<number | 'custom'>(1);
   const set = <K extends keyof SearchFilters>(k: K, v: SearchFilters[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -70,7 +70,7 @@ export default function Search() {
   const modes = tiers.slice(0, MODE_TARGETS.length).map((x, i) => ({ tier: x, target: MODE_TARGETS[i] }));
   const active = mode === 'custom' ? null : modes[Math.min(mode, modes.length - 1)];
   const tier = active ? active.tier : (tiers.find((x) => x.depth === depth) ?? tiers[0]);
-  const findN = active ? active.target : target;
+  const findN = active ? active.target : CUSTOM_TARGET;
   const minLen = f.category === 'regular' ? 5 : 4;
   const lengthIssue = f.starts_with.length + f.ends_with.length > f.length_max;
   const startIssue = f.starts_with !== '' && !/^[a-z]/.test(f.starts_with);
@@ -191,13 +191,6 @@ export default function Search() {
           <small>{t('search.catFragSub')}</small>
         </button>
       </div>
-    </div>
-  );
-
-  const targetBlock = (
-    <div className="range-row">
-      <span className="label">{t('search.target')}</span>
-      <Stepper value={target} min={1} max={20} onChange={setTarget} />
     </div>
   );
 
@@ -394,7 +387,6 @@ export default function Search() {
           </button>
           {mode === 'custom' && (
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {targetBlock}
               <span className="label">{t('search.depth')}</span>
               <div className="tiers">
                 {tiers.map((x) => (
