@@ -263,6 +263,11 @@ export const ru = {
   'profile.blocked': 'Аккаунт заблокирован',
   'profile.invite': 'Друзья',
   'profile.topUp': 'Пополнить',
+  'profile.historySub': 'поиски и находки',
+  'profile.favSub': 'сохранено',
+  'profile.monSub': 'слотов занято',
+  'profile.friendsSub': 'звёзды за каждого друга',
+  'profile.call': 'Позвать',
   'profile.operations': 'История баланса',
 
   'reason.signup_bonus': 'Бонус за регистрацию',
