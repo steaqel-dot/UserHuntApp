@@ -255,7 +255,6 @@ export const ru = {
   'pay.atRate': 'по рыночному курсу',
   'pay.left': 'останется {n}',
   'pay.cryptoNote': 'Курс фиксируется на 20 минут',
-  'pay.slot': 'Ещё слот слежки #{n}',
   'shop.payStars': '⭐ Stars',
   'shop.payCryptoBtn': 'Оплатить {a} {c}',
   'shop.cryptoRateOff': 'Курс сейчас недоступен, попробуйте через минуту',

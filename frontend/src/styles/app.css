@@ -677,9 +677,6 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .pay-quick button.on { background: var(--text); color: var(--bg, #fff); }
 .pay-note { margin: -2px 2px 0; font-size: 12px; color: var(--hint, #94a3b8); text-align: center; }
 .pay-note button { border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; padding: 0; }
-.pay-slot { display: flex; align-items: center; gap: 10px; border: 0; background: none; font: inherit; color: var(--hint, #64748b); padding: 4px 8px; font-size: 14px; cursor: pointer; text-align: left; }
-.pay-slot b { margin-left: auto; color: var(--text); }
-.pay-slot:disabled { opacity: 0.55; }
 .row-icon.gold { background: #fff4d6; color: #e08a00; }
 .row-icon.gold svg { fill: #f5a524; }
 .hero2 .tc-bub { left: 50%; }

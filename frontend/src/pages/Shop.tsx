@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMe, useShop, useTonBalance } from '../api/hooks';
-import { IRadar } from '../components/Icons';
 import { coins, PayCards, type Method } from '../components/PayCards';
 import { Button, ErrorState, Loading } from '../components/ui';
 import { useT } from '../i18n';
@@ -14,7 +13,7 @@ export default function Shop() {
   const { t, lang } = useT();
   const me = useMe().data!;
   const shop = useShop();
-  const { buy, buyCrypto, buySlot, busy } = usePurchase();
+  const { buy, buyCrypto, busy } = usePurchase();
   const [method, setMethod] = useState<Method>('xtr');
   const [raw, setRaw] = useState('100');
   const crypto = method !== 'xtr' && shop.data?.crypto ? method : null; // paying in GRAM / USDT
@@ -159,12 +158,6 @@ export default function Shop() {
           </p>
         )}
       </form>
-
-      <button className="pay-slot" onClick={buySlot} disabled={!!busy || me.balance < s.next_slot_price}>
-        <IRadar size={18} />
-        <span>{t('pay.slot', { n: s.slots_total + 1 })}</span>
-        <b>{busy === 'slot' ? <span className="spinner" /> : t('common.stars', { n: s.next_slot_price })}</b>
-      </button>
     </div>
   );
 }

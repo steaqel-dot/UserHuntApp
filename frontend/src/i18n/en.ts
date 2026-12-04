@@ -257,7 +257,6 @@ export const en: Dict = {
   'pay.atRate': 'at the market rate',
   'pay.left': '{n} left',
   'pay.cryptoNote': 'The rate is fixed for 20 minutes',
-  'pay.slot': 'One more watch slot #{n}',
   'shop.payStars': '⭐ Stars',
   'shop.payCryptoBtn': 'Pay {a} {c}',
   'shop.cryptoRateOff': 'The rate is unavailable right now, try again in a minute',
