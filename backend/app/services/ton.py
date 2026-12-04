@@ -242,6 +242,49 @@ async def _usdt_wallet(owner: str) -> tuple[str, int] | None:
     return (w['address'], int(w.get('balance') or 0)) if w else None
 
 
+async def _gram_balance(owner: str) -> int:
+    d = await _get('walletStates', {'address': owner})
+    w = (d.get('wallets') or [None])[0]
+    return int(w.get('balance') or 0) if w else 0
+
+
+async def wallet(redis, owner: str) -> dict:
+    """What the connected wallet holds: GRAM and USDT, as coins and in USD. Cached for 20 s per wallet."""
+    if not enabled():
+        raise AppError('PAYMENT_UNAVAILABLE', 'Crypto payments are off', status=503)
+    try:
+        wc, h = parse_address(owner)
+    except ValueError as e:
+        raise AppError('VALIDATION', 'Bad wallet address', status=422) from e
+    raw = f'{wc}:{h.hex().upper()}'
+    key = f'ton:wallet:{raw}'
+    cached = await redis.get(key)
+    if cached:
+        return json.loads(cached)
+    try:
+        gram = await _gram_balance(raw)
+        if not get_settings().toncenter_api_key:
+            await asyncio.sleep(1.1)  # toncenter allows 1 rps without a key
+        usdt = (await _usdt_wallet(raw) or (None, 0))[1]
+    except Exception as e:  # noqa: BLE001
+        log.warning('wallet balance failed: %r', e)
+        raise AppError('UPSTREAM', 'Wallet balance unavailable', status=502) from e
+    try:
+        p = await usd_prices(redis)
+    except Exception:  # noqa: BLE001
+        p = {}
+    g, u = gram / 10**GRAM.decimals, usdt / 10**USDT.decimals
+    out = {
+        'address': friendly(raw, bounceable=False),
+        'gram': g,
+        'usdt': u,
+        'gram_usd': round(g * p['TON'], 2) if 'TON' in p else None,
+        'usdt_usd': round(u * p['USDT'], 2) if 'USDT' in p else None,
+    }
+    await redis.set(key, json.dumps(out), ex=20)
+    return out
+
+
 # ------------------------------------------------------------------ orders
 async def create_order(db: AsyncSession, redis, user: User, stars: int, asset: str, sender: str | None, key: str) -> tuple[Order, list[dict]]:
     """Returns the order and the messages the wallet must send."""

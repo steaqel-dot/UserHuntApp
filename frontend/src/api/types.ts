@@ -290,6 +290,15 @@ export interface SupportThread {
 
 export type CryptoAsset = 'gram' | 'usdt';
 
+/** Balances of the connected wallet (coins, and USD when the price is known). */
+export interface TonWallet {
+  address: string;
+  gram: number;
+  usdt: number;
+  gram_usd: number | null;
+  usdt_usd: number | null;
+}
+
 export interface TonOrder {
   order_id: string;
   stars: number;

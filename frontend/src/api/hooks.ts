@@ -26,6 +26,7 @@ import type {
   SupportMsg,
   SupportPeer,
   SupportThread,
+  TonWallet,
 } from './types';
 
 export const qk = {
@@ -39,7 +40,19 @@ export const qk = {
   orders: ['orders'] as const,
   ledger: ['ledger'] as const,
   referrals: ['referrals'] as const,
+  tonWallet: (a: string) => ['ton-wallet', a] as const,
 };
+
+/** What the connected TON wallet holds; refreshed every 30 s while shown. */
+export const useTonBalance = (address: string | null | undefined) =>
+  useQuery({
+    queryKey: qk.tonWallet(address ?? ''),
+    queryFn: () => api<TonWallet>(`/ton/wallet?address=${encodeURIComponent(address!)}`),
+    enabled: !!address,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    retry: 1,
+  });
 
 // ---------- user ----------
 export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => api<Me>('/me'), staleTime: 15_000 });

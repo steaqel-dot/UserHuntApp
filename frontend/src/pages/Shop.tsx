@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { useMe, useShop } from '../api/hooks';
+import { useMe, useShop, useTonBalance } from '../api/hooks';
+import type { CryptoAsset } from '../api/types';
 import { IRadar, ISearch, IStar } from '../components/Icons';
 import { Button, ErrorState, Loading, Notice, Seg } from '../components/ui';
+import { coins, WalletCards } from '../components/WalletCards';
 import { useT } from '../i18n';
 import { num } from '../lib/format';
 import { useCountUp } from '../lib/motion';
-import { due as dueFor } from '../lib/ton';
+import { connectedWallet, disconnectWallet, due as dueFor, dueNum, useTonWallet } from '../lib/ton';
 import { usePurchase } from '../lib/usePurchase';
 import { Fan } from './Tools';
 
@@ -16,7 +18,10 @@ export default function Shop() {
   const me = useMe().data!;
   const shop = useShop();
   const { buy, buyCrypto, buySlot, busy } = usePurchase();
-  const [cur, setCur] = useState<'xtr' | 'gram' | 'usdt'>('xtr');
+  const [mode, setMode] = useState<'xtr' | 'crypto'>('xtr');
+  const [asset, setAsset] = useState<CryptoAsset>('gram');
+  const wallet = useTonWallet(mode === 'crypto' && !!shop.data?.crypto);
+  const wbal = useTonBalance(mode === 'crypto' ? wallet.address : null);
   const balance = useCountUp(me.balance);
   const [raw, setRaw] = useState('100');
   const amount = Number(raw) || 0;
@@ -41,10 +46,15 @@ export default function Shop() {
   const ok = amount >= min && amount <= max;
   const bonusPacks = s.products.filter((p) => p.quantity > p.price_stars);
   const fan = s.products.slice(-3).map((p) => `+${num(p.quantity, lang)} ⭐`);
-  const crypto = cur !== 'xtr' && s.crypto ? cur : null; // paying in GRAM / USDT
+  const crypto = mode === 'crypto' && s.crypto ? asset : null; // paying in GRAM / USDT
   const rate = crypto ? s.crypto![crypto] : null;
   const coin = crypto === 'usdt' ? 'USDT' : 'GRAM';
   const due = rate && crypto ? dueFor(amount, rate, crypto) : '…';
+  const need = rate && crypto && ok ? dueNum(amount, rate, crypto) : null;
+  const bal = wallet.address ? wbal.data : undefined;
+  const have = bal && crypto ? bal[crypto] : null;
+  const low = need != null && have != null && have < need;
+  const noGas = crypto === 'usdt' && !!bal && !low && bal.gram < 0.05; // a jetton transfer carries 0.05 GRAM
 
   return (
     <div className="page">
@@ -74,13 +84,26 @@ export default function Shop() {
         </div>
         {s.crypto && (
           <Seg
-            value={cur}
+            value={mode}
             options={[
               { v: 'xtr', l: t('shop.payStars') },
-              { v: 'gram', l: t('shop.payGram') },
-              { v: 'usdt', l: t('shop.payUsdt') },
+              { v: 'crypto', l: t('shop.payCrypto') },
             ]}
-            onChange={setCur}
+            onChange={setMode}
+          />
+        )}
+        {crypto && (
+          <WalletCards
+            asset={crypto}
+            onAsset={setAsset}
+            address={wallet.address}
+            name={wallet.name}
+            bal={bal}
+            balError={wbal.isError}
+            rates={s.crypto!}
+            need={need}
+            onConnect={() => connectedWallet().catch(() => null)}
+            onDisconnect={() => disconnectWallet().catch(() => null)}
           />
         )}
         <label className="topup-in">
@@ -100,20 +123,44 @@ export default function Shop() {
             </button>
           ))}
         </div>
-        <div className="hint topup-note">
-          {!ok
-            ? '\u00a0'
-            : crypto
-              ? rate
-                ? t('shop.cryptoQuote', { a: due, c: coin, r: num(Math.floor(rate), lang) })
-                : t('shop.cryptoRateOff')
-              : t('shop.checksApprox', { n: Math.floor(amount / s.check_price) })}
-        </div>
-        <Button block type="submit" disabled={!ok || !!busy || (!!crypto && !rate)}>
+        {crypto && ok && rate ? (
+          <div className="wsum">
+            <div>
+              <span>{bal ? t('wallet.spend') : t('wallet.due')}</span>
+              <b>
+                {due} {coin}
+              </b>
+            </div>
+            {bal && have != null && (
+              <div>
+                <span>{low ? t('wallet.have') : t('wallet.left')}</span>
+                <span className={low ? 'bad' : ''}>
+                  {low ? t('wallet.low', { n: `${coins(have, crypto)} ${coin}` }) : `${coins(have - need!, crypto)} ${coin}`}
+                </span>
+              </div>
+            )}
+            {noGas && <div className="bad">{t('wallet.gas')}</div>}
+          </div>
+        ) : (
+          <div className="hint topup-note">
+            {!ok
+              ? '\u00a0'
+              : crypto
+                ? t('shop.cryptoRateOff')
+                : t('shop.checksApprox', { n: Math.floor(amount / s.check_price) })}
+          </div>
+        )}
+        <Button block type="submit" disabled={!ok || !!busy || (!!crypto && (!rate || low || noGas))}>
           {busy === 'custom' ? (
             <span className="spinner" />
           ) : crypto ? (
-            t('shop.payCryptoBtn', { a: ok ? due : '…', c: coin })
+            low ? (
+              t('shop.lowBtn', { c: coin })
+            ) : wallet.address === null ? (
+              t('shop.connectPay')
+            ) : (
+              t('shop.payCryptoBtn', { a: ok ? due : '…', c: coin })
+            )
           ) : (
             t('shop.topUp', { n: ok ? num(amount, lang) : '…' })
           )}
