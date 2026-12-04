@@ -27,6 +27,7 @@ import type {
   SupportPeer,
   SupportThread,
   TonWallet,
+  OrdersSummary,
 } from './types';
 
 export const qk = {
@@ -226,6 +227,8 @@ export const useOrder = (id: string | null) =>
   });
 
 export const useOrders = () => useQuery({ queryKey: qk.orders, queryFn: () => api<Page<Order>>('/orders?limit=100') });
+
+export const useOrdersSummary = () => useQuery({ queryKey: [...qk.orders, 'summary'], queryFn: () => api<OrdersSummary>('/orders/summary') });
 
 export const useLedger = () => useQuery({ queryKey: qk.ledger, queryFn: () => api<Page<LedgerEntry>>('/ledger?limit=100') });
 

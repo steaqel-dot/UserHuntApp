@@ -623,15 +623,36 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .topup-note { margin: -4px 2px 0; }
 .topup-gram { margin: -2px 2px 0; font-size: 12px; line-height: 1.4; }
 
+/* purchases: each top-up as a small payment card */
+.oc-sum { display: flex; flex-direction: column; gap: 10px; }
+.oc-sum .k { font-size: 12.5px; color: var(--hint, #64748b); font-weight: 600; }
+.oc-sum .n { font-size: 32px; font-weight: 900; letter-spacing: -0.03em; line-height: 1; }
+.oc-bar { display: flex; height: 10px; gap: 3px; }
+.oc-bar i { display: block; border-radius: 5px; min-width: 6px; }
+.oc-leg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; }
+.oc-leg span { display: flex; align-items: center; gap: 6px; }
+.oc-leg i { width: 9px; height: 9px; border-radius: 3px; }
+.oc-c-xtr { background: #f5a400; } .oc-c-gram { background: #1aa0f0; } .oc-c-usdt { background: #14936a; }
+.oc-list { display: flex; flex-direction: column; gap: 10px; }
+.oc { position: relative; overflow: hidden; border-radius: 18px; color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.oc.gram { box-shadow: 0 8px 18px rgba(10, 122, 214, 0.22); }
+.oc.usdt { box-shadow: 0 8px 18px rgba(20, 147, 106, 0.22); }
+.oc.xtr { box-shadow: 0 8px 18px rgba(245, 158, 11, 0.2); }
+.oc.dim { filter: grayscale(0.75); opacity: 0.6; box-shadow: none; }
+.oc-t { font-weight: 800; font-size: 16px; }
+.oc-s { font-size: 12px; opacity: 0.88; }
+.oc-r { margin-left: auto; text-align: right; font-weight: 800; font-size: 15px; white-space: nowrap; }
+.oc-r span { display: block; width: fit-content; margin: 3px 0 0 auto; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.22); padding: 3px 8px; border-radius: 8px; }
+
 /* top-up: payment cards stacked like a wallet (Stars / USDT / GRAM) */
 .pay-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
 .pay-head .hint { margin-bottom: 6px; font-size: 12px; }
 .pc-stack { position: relative; }
 .pc { position: absolute; left: 0; right: 0; border-radius: 24px; color: #fff; overflow: hidden; padding: 14px 18px; display: flex; flex-direction: column; transition: top 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.1); cursor: pointer; box-shadow: 0 -4px 14px rgba(15, 30, 60, 0.1); -webkit-tap-highlight-color: transparent; }
 .pc.on { cursor: default; }
-.pc.gram { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cpath d='M12 13h12l-6 11z' fill='none' stroke='white' stroke-opacity='.10' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M34 35h8l-4 7z' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E"), radial-gradient(120% 120% at 0% 0%, #5cc8ff 0%, #1aa0f0 35%, #0a7ad6 70%, #075fb3 100%); }
-.pc.usdt { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Ctext x='10' y='24' font-family='Arial' font-weight='700' font-size='16' fill='white' fill-opacity='.10'%3E$%3C/text%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='700' font-size='11' fill='white' fill-opacity='.07'%3E$%3C/text%3E%3C/svg%3E"), radial-gradient(120% 120% at 0% 0%, #5fe3b0 0%, #22b884 35%, #14936a 70%, #0c6e50 100%); }
-.pc.xtr { background: radial-gradient(120% 120% at 0% 0%, #ffe27a 0%, #ffc21a 40%, #f59e0b 75%, #d97706 100%); }
+.pc.gram, .oc.gram { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cpath d='M12 13h12l-6 11z' fill='none' stroke='white' stroke-opacity='.10' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M34 35h8l-4 7z' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E"), radial-gradient(120% 120% at 0% 0%, #5cc8ff 0%, #1aa0f0 35%, #0a7ad6 70%, #075fb3 100%); }
+.pc.usdt, .oc.usdt { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Ctext x='10' y='24' font-family='Arial' font-weight='700' font-size='16' fill='white' fill-opacity='.10'%3E$%3C/text%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='700' font-size='11' fill='white' fill-opacity='.07'%3E$%3C/text%3E%3C/svg%3E"), radial-gradient(120% 120% at 0% 0%, #5fe3b0 0%, #22b884 35%, #14936a 70%, #0c6e50 100%); }
+.pc.xtr, .oc.xtr { background: radial-gradient(120% 120% at 0% 0%, #ffe27a 0%, #ffc21a 40%, #f59e0b 75%, #d97706 100%); }
 .pc.on.gram { box-shadow: 0 14px 28px rgba(10, 122, 214, 0.35); }
 .pc.on.usdt { box-shadow: 0 14px 28px rgba(20, 147, 106, 0.35); }
 .pc.on.xtr { box-shadow: 0 14px 28px rgba(245, 158, 11, 0.32); }

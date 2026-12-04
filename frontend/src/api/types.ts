@@ -281,6 +281,14 @@ export interface SupportThread {
 
 export type CryptoAsset = 'gram' | 'usdt';
 
+/** Stars credited by paid top-ups, in total and by how they were paid. */
+export interface OrdersSummary {
+  total: number;
+  stars: number;
+  gram: number;
+  usdt: number;
+}
+
 /** Balances of the connected wallet (coins, and USD when the price is known). */
 export interface TonWallet {
   address: string;

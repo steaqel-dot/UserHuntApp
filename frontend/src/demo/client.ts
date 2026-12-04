@@ -419,15 +419,18 @@ function route(method: string, path: string, body: any): unknown {
     lastOrder = { q: body.quantity, p: body.quantity };
     return { order_id: 'o' + Date.now(), invoice_link: 'demo' };
   }
+  if (p === '/orders/summary') return { total: 1030, stars: 800, gram: 200, usdt: 30 };
   if (seg[0] === 'orders' && seg[1]) {
     me.balance += lastOrder.q;
     return { id: seg[1], kind: 'requests', quantity: lastOrder.q, price_stars: lastOrder.p, status: 'paid', created_at: ago(0), paid_at: ago(0) };
   }
   if (p === '/orders')
     return page([
-      { id: 'o0', kind: 'requests', quantity: 200, price_stars: 0, currency: 'TON', amount_crypto: '3.797', status: 'paid', created_at: ago(1200), paid_at: ago(1200) },
-      { id: 'o1', kind: 'requests', quantity: 530, price_stars: 500, status: 'paid', created_at: ago(2900), paid_at: ago(2900) },
-      { id: 'o2', kind: 'requests', quantity: 260, price_stars: 250, status: 'paid', created_at: ago(9000), paid_at: ago(9000) },
+      { id: 'o0', kind: 'requests', quantity: 200, price_stars: 0, currency: 'TON', amount_crypto: '3.797', status: 'paid', created_at: ago(20), paid_at: ago(20) },
+      { id: 'o3', kind: 'requests', quantity: 30, price_stars: 0, currency: 'USDT', amount_crypto: '0.46', status: 'paid', created_at: ago(300), paid_at: ago(300) },
+      { id: 'o1', kind: 'requests', quantity: 500, price_stars: 500, currency: 'XTR', status: 'paid', created_at: ago(1500), paid_at: ago(1500) },
+      { id: 'o4', kind: 'requests', quantity: 50, price_stars: 50, currency: 'XTR', status: 'refunded', created_at: ago(1700), paid_at: ago(1700) },
+      { id: 'o2', kind: 'requests', quantity: 300, price_stars: 300, currency: 'XTR', status: 'paid', created_at: ago(4000), paid_at: ago(4000) },
     ]);
   if (p === '/ledger')
     return page([

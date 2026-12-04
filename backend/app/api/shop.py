@@ -6,12 +6,12 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import idem_key, page, page_params
 from app.auth.deps import active_user
-from app.db.models import LedgerReason, Order, OrderStatus, User
+from app.db.models import LedgerReason, Order, OrderKind, OrderStatus, User
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import get_redis
@@ -118,6 +118,22 @@ async def list_orders(limit: int = 100, cursor: str | None = None, u: User = Dep
         )
     ).scalars().all()
     return page([order_dict(o) for o in rows[:limit]], limit, offset, len(rows) > limit)
+
+
+@router.get('/orders/summary')
+async def orders_summary(u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    """Stars credited by the user's paid top-ups, in total and by how they were paid."""
+    rows = (
+        await db.execute(
+            select(Order.currency, func.sum(Order.quantity))
+            .where(Order.user_id == u.id, Order.status == OrderStatus.paid, Order.kind == OrderKind.requests)
+            .group_by(Order.currency)
+        )
+    ).all()
+    by = {'stars': 0, 'gram': 0, 'usdt': 0}
+    for cur, n in rows:
+        by[{'TON': 'gram', 'USDT': 'usdt'}.get(cur, 'stars')] += int(n or 0)
+    return {'total': sum(by.values()), **by}
 
 
 @router.get('/orders/{order_id}')
