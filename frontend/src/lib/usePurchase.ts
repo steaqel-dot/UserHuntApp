@@ -66,6 +66,8 @@ export function usePurchase() {
       const order = await waitPaid(order_id);
       if (order?.status === 'paid') {
         toast(`${t('shop.paid')}: +${t('common.requestsLong', { n: order.quantity })}`, 'success');
+      } else if (!order) {
+        toast(t('shop.slow'));
       }
     } catch (e) {
       toast(errText(e), 'error');

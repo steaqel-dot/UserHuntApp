@@ -487,6 +487,9 @@ function route(method: string, path: string, body: any): unknown {
     return { user: u, applied: body.amount, replay: false, notified: !!body.notify };
   }
   if (seg[0] === 'admin' && seg[1] === 'users') return users.find((u) => u.id === Number(seg[2]));
+  if (p === '/admin/payments/health')
+    return { webhook: { url: 'https://userhunt.onrender.com/api/telegram/webhook', pending_update_count: 0, last_error_message: null }, last_reconcile: { transactions_seen: 42, credited: 0, at: Math.floor(Date.now() / 1000) - 120 } };
+  if (p === '/admin/payments/reconcile') return { transactions_seen: 42, credited: 0 };
   if (p === '/admin/payments')
     return page([
       {

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 
 from aiogram.types import MenuButtonWebApp, Update, WebAppInfo
@@ -38,6 +41,27 @@ async def configure_bot():
     log.info('webhook set to %s/api/telegram/webhook', s.public_origin)
 
 
+async def reconcile_loop():
+    """Every few minutes: credit payments whose successful_payment update got lost."""
+    from app.redis import get_redis
+    from app.services import payments
+
+    while True:
+        await asyncio.sleep(int(os.getenv('RECONCILE_EVERY', '180')))
+        try:
+            r = await get_redis()
+            if not await r.set('stars:reconcile_lock', '1', nx=True, ex=120):
+                continue  # another instance is on it
+            res = await payments.reconcile(r)
+            await r.set('stars:last_reconcile', json.dumps({**res, 'at': int(time.time())}))
+            if res['credited']:
+                log.warning('reconcile credited %s missed payments', res['credited'])
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            log.exception('payment reconcile failed')
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     s = get_settings()
@@ -48,7 +72,10 @@ async def lifespan(_: FastAPI):
             await configure_bot()
         except Exception:  # noqa: BLE001 — API must still start; webhook can be set with the CLI
             log.exception('failed to configure bot webhook')
+    task = asyncio.create_task(reconcile_loop()) if os.getenv('RECONCILE_PAYMENTS', '1') == '1' else None
     yield
+    if task:
+        task.cancel()
     await close_bot()
     await close_redis()
     await dbs.dispose()

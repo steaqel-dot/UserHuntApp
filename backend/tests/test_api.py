@@ -719,3 +719,44 @@ async def test_support_reply_from_bot(fake_bot):
     async with sessionmaker()() as db:
         rows = (await db.execute(select(SupportMessage.text).where(SupportMessage.user_id == uid))).scalars().all()
     assert rows == ['Hello from support']
+
+
+async def test_reconcile_credits_lost_payments(http, fake_bot):
+    """A paid order whose successful_payment never arrived is credited from Telegram's Star
+    transactions, exactly once; foreign or mismatched transactions are left alone."""
+    from types import SimpleNamespace
+
+    from app.services import payments
+
+    uid, admin = 5201, 1000
+    start = (await me(http, uid))['balance']
+    o = (await http.post('/api/orders', json={'kind': 'requests', 'quantity': 15}, headers={**auth(uid), **key()})).json()
+    other = (await http.post('/api/orders', json={'kind': 'requests', 'quantity': 20}, headers={**auth(uid), **key()})).json()
+
+    def tx(i, payload, amount, user_id=uid):
+        return SimpleNamespace(
+            id=f'tx-{i}', amount=amount, source=SimpleNamespace(type='user', transaction_type='invoice_payment', user=SimpleNamespace(id=user_id), invoice_payload=payload)
+        )
+
+    fake_bot.star_txs = [
+        tx(1, 'not-an-order', 50),
+        tx(2, o['order_id'], 15),  # the lost one
+        tx(3, other['order_id'], 19),  # amount does not match the order
+        tx(4, other['order_id'], 20, user_id=999),  # someone else's payment
+    ]
+    refunds = len(fake_bot.refunds)
+    r = await http.post('/api/admin/payments/reconcile', headers=auth(admin))
+    assert r.status_code == 200 and r.json() == {'transactions_seen': 4, 'credited': 1}
+    assert (await me(http, uid))['balance'] == start + 15
+    assert len(fake_bot.refunds) == refunds  # reconciling never refunds on its own
+    assert (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()['status'] == 'paid'
+    assert (await http.get(f'/api/orders/{other["order_id"]}', headers=auth(uid))).json()['status'] == 'created'
+
+    # running again (or the webhook arriving late) does not credit twice
+    assert (await payments.reconcile(await _redis()))['credited'] == 0
+    await payments.on_successful_payment(uid, o['order_id'], 'tx-2', 'XTR', 15)
+    assert (await me(http, uid))['balance'] == start + 15
+
+    h = (await http.get('/api/admin/payments/health', headers=auth(admin))).json()
+    assert h['webhook']['last_error_message'] == 'Connection timed out' and h['last_reconcile']['credited'] == 1
+    fake_bot.star_txs = []

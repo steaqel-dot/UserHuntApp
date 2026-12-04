@@ -178,6 +178,28 @@ async def payments_list(limit: int = 100, cursor: str | None = None, db: AsyncSe
     return page(items, limit, offset, len(rows) > limit)
 
 
+@router.get('/payments/health')
+async def payments_health():
+    """Is Telegram delivering payments to us? Webhook state plus the last automatic reconciliation."""
+    r = await get_redis()
+    try:
+        webhook = await payments.webhook_health()
+    except Exception as e:  # noqa: BLE001
+        webhook = {'error': f'{type(e).__name__}: {e}'[:300]}
+    return {'webhook': webhook, 'last_reconcile': json.loads(await r.get('stars:last_reconcile') or 'null')}
+
+
+@router.post('/payments/reconcile')
+async def payments_reconcile():
+    """Credits orders paid in Telegram whose payment notification never reached the server."""
+    try:
+        res = await payments.reconcile(await get_redis())
+    except Exception as e:  # noqa: BLE001
+        raise AppError('RECONCILE_FAILED', f'Telegram refused: {e}', status=502) from e
+    await (await get_redis()).set('stars:last_reconcile', json.dumps({**res, 'at': int(time.time())}))
+    return res
+
+
 @router.post('/payments/{order_id}/refund')
 async def refund(order_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     o = (await db.execute(select(Order).where(Order.id == order_id).with_for_update())).scalar_one_or_none()
