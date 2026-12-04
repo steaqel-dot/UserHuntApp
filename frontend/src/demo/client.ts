@@ -74,7 +74,7 @@ const me = {
 };
 
 const favorites = new Map<string, UsernameCard>(
-  [card('nordly', 'free'), card('qwix', 'fragment_available'), card('lumo', 'taken'), card('vexa', 'free')].map((c) => [
+  [card('nordly', 'free'), card('qwixo', 'fragment_available'), card('lumex', 'taken'), card('vexar', 'free')].map((c) => [
     c.username,
     { ...c, is_favorite: true },
   ]),
@@ -252,6 +252,15 @@ const TIERS = [
 const page = <T>(items: T[]) => ({ items, next_cursor: null });
 const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms + Math.random() * 180));
 
+const PRODUCTS = [
+  { id: 1, kind: 'requests', quantity: 50, price_stars: 50 },
+  { id: 2, kind: 'requests', quantity: 100, price_stars: 100 },
+  { id: 3, kind: 'requests', quantity: 260, price_stars: 250 },
+  { id: 4, kind: 'requests', quantity: 530, price_stars: 500 },
+  { id: 5, kind: 'requests', quantity: 1100, price_stars: 1000 },
+];
+let lastOrder = { q: 0, p: 0 };
+
 function route(method: string, path: string, body: any): unknown {
   const [p, qs] = path.split('?');
   const q = new URLSearchParams(qs);
@@ -346,13 +355,7 @@ function route(method: string, path: string, body: any): unknown {
   }
   if (p === '/shop')
     return {
-      products: [
-        { id: 1, kind: 'requests', quantity: 50, price_stars: 50 },
-        { id: 2, kind: 'requests', quantity: 100, price_stars: 100 },
-        { id: 3, kind: 'requests', quantity: 260, price_stars: 250 },
-        { id: 4, kind: 'requests', quantity: 530, price_stars: 500 },
-        { id: 5, kind: 'requests', quantity: 1100, price_stars: 1000 },
-      ],
+      products: PRODUCTS,
       next_slot_price: 50 + Math.max(0, me.monitor_slots - 1) * 25,
       slots_total: me.monitor_slots,
       free_requests: 30,
@@ -360,6 +363,8 @@ function route(method: string, path: string, body: any): unknown {
       search_tiers: TIERS,
       referral_join_bonus: 10,
       referral_purchase_bonus: 15,
+      custom_min: 10,
+      custom_max: 10000,
     };
   if (p === '/slots') {
     const price = 50 + Math.max(0, me.monitor_slots - 1) * 25;
@@ -368,10 +373,14 @@ function route(method: string, path: string, body: any): unknown {
     me.monitor_slots += 1;
     return { slots_total: me.monitor_slots, balance: me.balance };
   }
-  if (p === '/orders' && method === 'POST') return { order_id: 'o' + Date.now(), invoice_link: 'demo' };
+  if (p === '/orders' && method === 'POST') {
+    const prod = PRODUCTS.find((x) => x.id === body.product_id);
+    lastOrder = prod ? { q: prod.quantity, p: prod.price_stars } : { q: body.quantity, p: body.quantity };
+    return { order_id: 'o' + Date.now(), invoice_link: 'demo' };
+  }
   if (seg[0] === 'orders' && seg[1]) {
-    me.balance += 260;
-    return { id: seg[1], kind: 'requests', quantity: 260, price_stars: 250, status: 'paid', created_at: ago(0), paid_at: ago(0) };
+    me.balance += lastOrder.q;
+    return { id: seg[1], kind: 'requests', quantity: lastOrder.q, price_stars: lastOrder.p, status: 'paid', created_at: ago(0), paid_at: ago(0) };
   }
   if (p === '/orders')
     return page([

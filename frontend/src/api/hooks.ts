@@ -195,7 +195,7 @@ export function useBuySlot() {
 
 export const useCreateOrder = () =>
   useMutation({
-    mutationFn: (body: { kind: 'requests'; product_id: number }) => api<CreatedOrder>('/orders', { method: 'POST', body, idempotencyKey: true }),
+    mutationFn: (body: { kind: 'requests'; product_id?: number; quantity?: number }) => api<CreatedOrder>('/orders', { method: 'POST', body, idempotencyKey: true }),
   });
 
 export const useOrder = (id: string | null) =>

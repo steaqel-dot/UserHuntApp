@@ -253,6 +253,29 @@ async def test_payments_and_slots(http, fake_bot):
     assert [h['status'] for h in hist] == ['refunded']
 
 
+async def test_custom_amount_top_up(http, fake_bot):
+    """A top-up for any amount: 1 star = 1 request, no bonus, bounds checked on the server."""
+    from app.services import payments
+
+    uid = 5101
+    start = (await me(http, uid))['balance']
+    shop = (await http.get('/api/shop', headers=auth(uid))).json()
+    assert shop['custom_min'] == 10 and shop['custom_max'] == 10_000
+    o = (await http.post('/api/orders', json={'kind': 'requests', 'quantity': 37}, headers={**auth(uid), **key()})).json()
+    inv = fake_bot.invoices[-1]
+    assert inv['currency'] == 'XTR' and inv['prices'][0].amount == 37 and inv['payload'] == o['order_id']
+    assert await payments.validate_pre_checkout(uid, o['order_id'], 'XTR', 37) is None
+    assert await payments.validate_pre_checkout(uid, o['order_id'], 'XTR', 36) is not None
+    assert (await me(http, uid))['balance'] == start  # nothing before Telegram confirms
+    await payments.on_successful_payment(uid, o['order_id'], 'charge-custom', 'XTR', 37)
+    assert (await me(http, uid))['balance'] == start + 37
+    for bad in (9, 10_001, 0, -5):
+        r = await http.post('/api/orders', json={'kind': 'requests', 'quantity': bad}, headers={**auth(uid), **key()})
+        assert r.status_code == 422, bad
+    r = await http.post('/api/orders', json={'kind': 'requests'}, headers={**auth(uid), **key()})
+    assert r.status_code == 404  # neither a product nor an amount
+
+
 async def test_monitoring_notifies_on_change(http, checker_env, fake_bot):
     client, w = checker_env['client'], checker_env['w']
     uid = 6001

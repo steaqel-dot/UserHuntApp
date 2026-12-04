@@ -133,6 +133,8 @@ export interface Shop {
   search_tiers: SearchTier[];
   referral_join_bonus: number;
   referral_purchase_bonus: number;
+  custom_min?: number;
+  custom_max?: number;
 }
 
 export interface SearchTier {

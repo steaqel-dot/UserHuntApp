@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe, useSetLanguage } from '../api/hooks';
 import type { Lang } from '../api/types';
-import { IChevron, IGift, IGlobe, IHeart, IHistory, IRadar, IReceipt, IShield } from '../components/Icons';
+import { IChevron, IGift, IGlobe, IHeart, IHistory, IRadar, IReceipt, IShield, IStar } from '../components/Icons';
+import { useCountUp } from '../lib/motion';
 import { Seg, useErrorText, useToast } from '../components/ui';
 import { useT } from '../i18n';
 import { num } from '../lib/format';
@@ -27,6 +28,8 @@ export default function Profile() {
   const setLanguage = useSetLanguage();
   const toast = useToast();
   const errText = useErrorText();
+  const nav = useNavigate();
+  const balance = useCountUp(me.balance);
 
   async function changeLang(l: Lang) {
     const prev = lang;
@@ -41,28 +44,36 @@ export default function Profile() {
 
   return (
     <div className="page">
-      <div className="profile-head">
-        <div className="avatar xl">{me.photo_url ? <img src={me.photo_url} alt="" /> : me.first_name.slice(0, 1).toUpperCase()}</div>
-        <div style={{ minWidth: 0 }}>
-          <h1 className="page-title">{me.first_name}</h1>
-          {me.username && (
-            <div className="muted" style={{ marginTop: 4 }}>
-              @{me.username}
-            </div>
-          )}
+      <div className="pf-banner">
+        {me.photo_url ? <img className="pf-bg" src={me.photo_url} alt="" aria-hidden /> : null}
+        <div className="pf-glow" aria-hidden />
+        <div className="avatar pf-ava">{me.photo_url ? <img src={me.photo_url} alt="" /> : me.first_name.slice(0, 1).toUpperCase()}</div>
+      </div>
+      <div className="pf-name">
+        <h1 className="page-title">{me.first_name}</h1>
+        {me.username && <div className="muted">@{me.username}</div>}
+      </div>
+
+      <div className="pf-bal">
+        <div>
+          <span>{t('common.balance')}</span>
+          <b>
+            {num(balance, lang)} <IStar size={20} />
+          </b>
         </div>
+        <button onClick={() => nav('/shop')}>{t('profile.topUp')}</button>
       </div>
 
       <div className="stats">
-        <div className="stat">
-          <div className="v">{num(me.balance, lang)}</div>
-          <div className="l">{t('common.requestsWord', { n: me.balance })}</div>
-        </div>
         <div className="stat">
           <div className="v">
             {me.monitors_used}/{me.monitor_slots}
           </div>
           <div className="l">{t('monitor.slots')}</div>
+        </div>
+        <div className="stat">
+          <div className="v">{num(me.favorites_count, lang)}</div>
+          <div className="l">{t('profile.favorites')}</div>
         </div>
       </div>
 

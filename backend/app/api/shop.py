@@ -4,7 +4,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,17 +47,21 @@ async def shop(u: User = Depends(active_user), db: AsyncSession = Depends(get_db
         'search_tiers': settings_store.search_tiers(conf),
         'referral_join_bonus': conf['referral_join_bonus'],
         'referral_purchase_bonus': conf['referral_purchase_bonus'],
+        'custom_min': payments.CUSTOM_MIN,
+        'custom_max': payments.CUSTOM_MAX,
     }
 
 
 class CreateOrder(BaseModel):
     kind: Literal['requests']  # a balance top-up; everything else is paid from the balance
     product_id: int | None = None
+    # a top-up for any amount, 1 star = 1 request (used when product_id is not given)
+    quantity: int | None = Field(default=None, ge=payments.CUSTOM_MIN, le=payments.CUSTOM_MAX)
 
 
 @router.post('/orders')
 async def create_order(body: CreateOrder, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
-    order = await payments.create_order(db, u, body.kind, body.product_id, key)
+    order = await payments.create_order(db, u, body.kind, body.product_id, key, quantity=body.quantity)
     return {'order_id': str(order.id), 'invoice_link': order.invoice_link}
 
 

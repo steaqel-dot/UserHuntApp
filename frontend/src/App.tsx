@@ -8,6 +8,7 @@ import { ErrorState, Loading } from './components/ui';
 import { useT } from './i18n';
 import { BOT_USERNAME, insideTelegram, setAppLinks, tg } from './lib/telegram';
 import Home from './pages/Home';
+import Tools from './pages/Tools';
 import Search from './pages/Search';
 import SearchJob from './pages/SearchJob';
 import Monitor from './pages/Monitor';
@@ -20,7 +21,7 @@ import Purchases from './pages/Purchases';
 import Referrals from './pages/Referrals';
 import Admin from './pages/admin/Admin';
 
-const ROOTS = ['/', '/search', '/monitor', '/shop', '/profile'];
+const ROOTS = ['/', '/tools', '/shop', '/profile'];
 
 /** Wires Telegram's native BackButton to the router. */
 function BackButtonSync() {
@@ -113,6 +114,7 @@ function Shell() {
       <StartParam />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/tools" element={<Tools />} />
         <Route path="/search" element={<Search />} />
         <Route path="/search/:id" element={<SearchJob />} />
         <Route path="/monitor" element={<Monitor />} />

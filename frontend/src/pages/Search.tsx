@@ -11,6 +11,7 @@ import { haptic } from '../lib/telegram';
 import { useQuickCheck } from '../lib/useQuickCheck';
 
 type Tab = 'auto' | 'manual' | 'generator';
+const BUBBLES = ['velum', 'nyxon', 'kairo', 'lumio', 'orbax'];
 
 const DEFAULT_FILTERS: SearchFilters = {
   length_min: 5,
@@ -196,6 +197,21 @@ export default function Search() {
           {startIssue && <div className="hint error">{t('search.invalid.start')}</div>}
           {lengthIssue && <div className="hint error">{t('search.invalid.long')}</div>}
           {targetBlock}
+        </div>
+      )}
+
+      {tab === 'generator' && (
+        <div className="hero2 violet">
+          <div className="tc-bub" aria-hidden>
+            {BUBBLES.map((n, i) => (
+              <span key={n} style={{ left: `${[2, 34, 12, 40, 22][i]}%`, animationDelay: `${-i * 1.2}s` }}>
+                @{n}
+              </span>
+            ))}
+          </div>
+          <span className="tc-k">{t('tools.kIdeas')}</span>
+          <div className="big2">{t('tools.generator')}</div>
+          <p>{t('tools.genHint')}</p>
         </div>
       )}
 

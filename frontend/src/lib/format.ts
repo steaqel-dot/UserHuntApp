@@ -30,7 +30,8 @@ export function num(n: number, lang: Lang) {
 
 export function ton(v: string | null, lang: Lang) {
   if (v == null) return '';
-  const n = Number(v);
+  const n = Number(String(v).replace(/[\s,]/g, ''));
+  if (!Number.isFinite(n)) return `${v} TON`;
   return `${new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(n)} TON`;
 }
 

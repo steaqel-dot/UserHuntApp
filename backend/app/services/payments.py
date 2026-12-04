@@ -26,13 +26,22 @@ TITLES = {
 }
 
 
-async def create_order(db: AsyncSession, user: User, kind: str, product_id: int | None, key: str) -> Order:
+CUSTOM_MIN = 10  # top-up for any amount: 1 star = 1 request, no bonus
+CUSTOM_MAX = 10_000
+
+
+async def create_order(db: AsyncSession, user: User, kind: str, product_id: int | None, key: str, quantity: int | None = None) -> Order:
     okey = f'{user.id}:{key}'
     existing = (await db.execute(select(Order).where(Order.idempotency_key == okey))).scalar_one_or_none()
     if existing is not None:
         return existing
 
-    if kind == 'requests':
+    if kind == 'requests' and not product_id and quantity is not None:
+        if not CUSTOM_MIN <= quantity <= CUSTOM_MAX:
+            raise AppError('VALIDATION', 'Amount out of range', status=422)
+        product = None
+        price = quantity
+    elif kind == 'requests':
         product = await db.get(Product, product_id) if product_id else None
         if product is None or not product.active:
             raise AppError('NOT_FOUND', 'Product not found', status=404)
