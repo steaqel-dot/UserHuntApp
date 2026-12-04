@@ -19,13 +19,11 @@ router = Router()
 
 WELCOME = {
     'ru': '👋 <b>Добро пожаловать в UserHunt!</b>\n\n'
-    'Здесь ты можешь находить свободные Telegram-юзернеймы, проверять их доступность и подбирать интересные варианты.\n\n'
-    '🔎 Быстрый поиск. Удобный интерфейс. Никакой лишней сложности.\n\n'
-    'Начни поиск прямо сейчас!',
+    'Идеальный юзернейм ближе, чем кажется. Находи интересные имена, проверяй их доступность и выбирай то, что действительно нравится.\n\n'
+    'Готов найти свой? 🔎',
     'en': '👋 <b>Welcome to UserHunt!</b>\n\n'
-    'Find free Telegram usernames, check whether they are available and pick interesting options.\n\n'
-    '🔎 Fast search. A handy interface. Nothing overcomplicated.\n\n'
-    'Start searching right now!',
+    'The perfect username is closer than it seems. Find interesting names, check whether they are available and pick the one you really like.\n\n'
+    'Ready to find yours? 🔎',
 }
 BANNER = Path(__file__).parent / 'assets' / 'welcome.jpg'
 BANNER_KEY = 'bot:welcome_file_id'
