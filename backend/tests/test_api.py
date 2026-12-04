@@ -830,3 +830,26 @@ def test_get_me_tolerates_missing_capability_flags():
 
     me = BotFullInfo.model_validate({'id': 1, 'is_bot': True, 'first_name': 'UH', 'username': 'uh_bot'})
     assert me.username == 'uh_bot' and me.can_manage_bots is False
+
+
+def test_open_button_launches_the_mini_app():
+    """A t.me/<bot> link under the bot's own message only reopens the chat; it must be a web_app button."""
+    from app.services.notifier import open_button, share_button
+
+    b = open_button('ru', 'u_velor').inline_keyboard[0][0]
+    assert b.web_app is not None and b.url is None
+    assert b.web_app.url.endswith('sp=u_velor')
+    assert share_button('ru', 'u_velor').inline_keyboard[0][0].url.endswith('startapp=u_velor')
+
+
+async def test_long_telegram_charge_id_is_credited(http):
+    """Real Stars charge ids can exceed 128 characters; storing one must not fail the payment."""
+    from app.services import payments
+
+    uid = 5301
+    start = (await me(http, uid))['balance']
+    o = (await http.post('/api/orders', json={'kind': 'requests', 'quantity': 15}, headers={**auth(uid), **key()})).json()
+    charge = 'stxL' + 'x' * 250
+    await payments.on_successful_payment(uid, o['order_id'], charge, 'XTR', 15)
+    assert (await me(http, uid))['balance'] == start + 15
+    assert (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()['status'] == 'paid'

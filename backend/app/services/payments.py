@@ -175,7 +175,11 @@ async def reconcile(redis) -> dict:
             if order is None or order.status != OrderStatus.created or order.user_id != src.user.id or order.price_stars != tx.amount:
                 continue
             log.warning('reconcile: order %s was paid (tx %s) but not credited; crediting now', order.id, tx.id)
-            await on_successful_payment(src.user.id, payload, tx.id, 'XTR', tx.amount)
+            try:
+                await on_successful_payment(src.user.id, payload, tx.id, 'XTR', tx.amount)
+            except Exception:  # noqa: BLE001 — one bad order must not hold back the others
+                log.exception('reconcile: crediting order %s failed', order.id)
+                continue
             credited += 1
         if len(page) < 100:
             await redis.set(RECONCILE_KEY, max(0, offset + len(page) - 100))

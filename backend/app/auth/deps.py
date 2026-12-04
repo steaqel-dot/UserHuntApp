@@ -73,6 +73,9 @@ async def current_user(request: Request, db: AsyncSession = Depends(get_db)) -> 
         conf = await settings_store.get_all(db)
         await billing.apply(db, tu.id, conf['free_requests'], LedgerReason.signup_bonus, f'signup:{tu.id}')
         sp = data.start_param or ''
+        if not sp:  # opened from the bot's button after /start ref_<code>: the code was kept then
+            sp = (await (await get_redis()).getdel(f'startref:{tu.id}')) or ''
+            sp = sp.decode() if isinstance(sp, bytes) else sp
         if sp.startswith('ref_'):
             ref = (await db.execute(select(User).where(User.referral_code == sp[4:]))).scalar_one_or_none()
             if ref is not None and ref.id != tu.id and not ref.is_blocked:
