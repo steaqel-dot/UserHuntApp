@@ -21,7 +21,7 @@ from app.db.session import get_db
 from app.errors import AppError
 from app.redis import QUEUE_FAST, get_redis
 from app.services import billing, card_image, records, settings_store
-from app.services.notifier import open_button
+from app.services.notifier import share_button
 from app.services.rarescore import rare_score
 
 log = logging.getLogger(__name__)
@@ -144,7 +144,7 @@ async def share(name: str, u: User = Depends(active_user), db: AsyncSession = De
                 photo_width=card_image.WIDTH,
                 photo_height=card_image.HEIGHT,
                 caption=caption,
-                reply_markup=open_button(u.language, f'u_{username}'),
+                reply_markup=share_button(u.language, f'u_{username}'),
             ),
             allow_user_chats=True,
             allow_group_chats=True,

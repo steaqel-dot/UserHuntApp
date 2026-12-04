@@ -830,3 +830,13 @@ def test_get_me_tolerates_missing_capability_flags():
 
     me = BotFullInfo.model_validate({'id': 1, 'is_bot': True, 'first_name': 'UH', 'username': 'uh_bot'})
     assert me.username == 'uh_bot' and me.can_manage_bots is False
+
+
+def test_open_button_launches_the_mini_app():
+    """A t.me/<bot> link under the bot's own message only reopens the chat; it must be a web_app button."""
+    from app.services.notifier import open_button, share_button
+
+    b = open_button('ru', 'u_velor').inline_keyboard[0][0]
+    assert b.web_app is not None and b.url is None
+    assert b.web_app.url.endswith('sp=u_velor')
+    assert share_button('ru', 'u_velor').inline_keyboard[0][0].url.endswith('startapp=u_velor')

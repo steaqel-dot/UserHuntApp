@@ -50,7 +50,8 @@ function BackButtonSync() {
 function StartParam() {
   const nav = useNavigate();
   useEffect(() => {
-    const sp = tg?.initDataUnsafe.start_param;
+    // the bot's «Open» button passes it as ?sp= (web_app buttons carry no start_param)
+    const sp = tg?.initDataUnsafe.start_param || new URLSearchParams(location.search).get('sp') || undefined;
     if (sp?.startsWith('u_')) nav(`/u/${sp.slice(2)}`);
     else if (sp === 'support') nav('/support');
     else if (sp?.startsWith('sup_')) nav(`/admin/support/${sp.slice(4)}`);

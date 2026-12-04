@@ -5,7 +5,9 @@ from __future__ import annotations
 import logging
 
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
-from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
+from urllib.parse import quote
+
+from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from sqlalchemy import update
 
 from app.bot.instance import get_bot
@@ -75,6 +77,20 @@ def tr(lang: str) -> dict:
 
 
 def open_button(lang: str, start_param: str | None = None) -> InlineKeyboardMarkup:
+    """«Open UserHunt» under the bot's own messages: a web_app button opens the Mini App right away
+    (a plain t.me/<bot> link would only open this same chat). Telegram passes no start_param to such
+    buttons, so it travels in the URL as ?sp= and the app reads it from there."""
+    try:
+        url = get_settings().mini_app_origin_url
+    except RuntimeError:  # no public URL configured: a t.me link is all we have
+        return share_button(lang, start_param)
+    if start_param:
+        url += ('&' if '?' in url else '?') + 'sp=' + quote(start_param, safe='')
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=tr(lang)['open'], web_app=WebAppInfo(url=url))]])
+
+
+def share_button(lang: str, start_param: str | None = None) -> InlineKeyboardMarkup:
+    """For messages shared into other chats, where web_app buttons are not allowed."""
     url = get_settings().mini_app_link(start_param)
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=tr(lang)['open'], url=url)]])
 
