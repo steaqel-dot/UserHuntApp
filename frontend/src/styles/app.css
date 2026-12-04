@@ -563,12 +563,6 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 }
 
 /* home: floating 3D «@» with an orbit, headline, quick check, three facts */
-.home-orb { position: relative; width: 220px; height: 176px; margin: 0 auto -10px; }
-.home-orb .ring { position: absolute; left: -12px; right: -12px; top: 70px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(22, 141, 226, 0.35); transform: rotate(-12deg); }
-.home-orb .ring::after { content: ''; position: absolute; right: 26px; top: 40px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: orbitDot 6s linear infinite; }
-@keyframes orbitDot { 0% { right: 26px; top: 40px; } 25% { right: -6px; top: 18px; } 50% { right: 80%; top: -4px; } 75% { right: 100%; top: 22px; } 100% { right: 26px; top: 40px; } }
-.home-orb .at { position: absolute; left: 50%; top: 0; transform: translateX(-50%); font-size: 158px; font-weight: 900; line-height: 1; background: linear-gradient(160deg, #bfeaff 0%, #4fc3ff 30%, #168de2 60%, #00508f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 16px 22px rgba(0, 98, 184, 0.35)); animation: orbFloat 5s ease-in-out infinite; }
-@keyframes orbFloat { 50% { transform: translateX(-50%) translateY(-8px); } }
 .home-hl { text-align: center; }
 .home-hl h1 { font-size: clamp(25px, 7.4vw, 30px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; }
 .home-hl p { margin: 8px auto 0; max-width: 330px; color: var(--text-2); font-size: 14px; }
@@ -640,8 +634,6 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .topup-note { margin: -4px 2px 0; }
 .row-icon.gold { background: #fff4d6; color: #e08a00; }
 .row-icon.gold svg { fill: #f5a524; }
-.home-orb { height: 196px; margin-bottom: -26px; }
-.home-orb .at { line-height: 1.2; }
 .hero2 .tc-bub { left: 50%; }
 
 /* search: length from/to, contains, ready-made modes, launch button (C1-A) */
@@ -726,3 +718,13 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .dc-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4fc3ff, #0098ea); transition: width 0.25s linear; }
 .dc-tiles > .g .dc-bar i { background: linear-gradient(90deg, #4ade80, #16a34a); }
 @media (prefers-reduced-motion: reduce) { .drum-card.spin .dc-lane .bg { animation: none; } .dc-lane .res, .dc-hist span { animation: none; } }
+
+/* home: draggable 3D «@» */
+.spin-at { position: relative; width: 230px; height: 200px; margin: 0 auto -18px; perspective: 700px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.spin-at.grab { cursor: grabbing; }
+.spin-at-body { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.spin-at-body span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 168px; font-weight: 900; line-height: 1; padding-bottom: 14px; backface-visibility: visible; }
+.spin-at-body .side { color: #0a6fc2; }
+.spin-at-body .front, .spin-at-body .back { background: linear-gradient(160deg, #d4f1ff 0%, #4fc3ff 32%, #168de2 62%, #0062b8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.spin-at-body .back { background: linear-gradient(160deg, #4fc3ff, #0062b8); -webkit-background-clip: text; background-clip: text; }
+.spin-at-shadow { position: absolute; left: 50%; bottom: 6px; width: 130px; height: 18px; margin-left: -65px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 80, 160, 0.28), transparent); filter: blur(2px); }

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useJobs, useMe, useMonitors } from '../api/hooks';
 import { IChevron, ISearch, IStar } from '../components/Icons';
+import { SpinAt } from '../components/SpinAt';
 import { UsernameCheckForm } from '../components/UsernameInput';
 import { Button, Empty, ErrorState, Loading } from '../components/ui';
 import { JobRow } from './History';
@@ -31,10 +32,7 @@ export default function Home() {
         </button>
       </div>
 
-      <div className="home-orb" aria-hidden>
-        <div className="ring" />
-        <div className="at">@</div>
-      </div>
+      <SpinAt />
       <div className="home-hl">
         <h1>
           {t('home.title1')}
