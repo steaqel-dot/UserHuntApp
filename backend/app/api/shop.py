@@ -79,6 +79,12 @@ async def create_ton_order(body: CreateTonOrder, key: str = Depends(idem_key), u
     }
 
 
+@router.get('/ton/wallet')
+async def ton_wallet(address: str, u: User = Depends(active_user)):
+    """Balances of the wallet the user connected, for the top-up cards."""
+    return await ton.wallet(await get_redis(), address[:80])
+
+
 class CreateOrder(BaseModel):
     kind: Literal['requests']  # a balance top-up; everything else is paid from the balance
     product_id: int | None = None

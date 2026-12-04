@@ -90,6 +90,7 @@ export function usePurchase() {
     qc.invalidateQueries({ queryKey: qk.shop });
     qc.invalidateQueries({ queryKey: qk.orders });
     qc.invalidateQueries({ queryKey: qk.ledger });
+    qc.invalidateQueries({ queryKey: ['ton-wallet'] });
   }
 
   /** GRAM / USDT top-up: the server quotes the amount at the market rate, the user's wallet sends it

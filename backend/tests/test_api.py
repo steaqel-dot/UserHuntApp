@@ -869,7 +869,7 @@ def chain(monkeypatch):
 
     monkeypatch.setattr(get_settings(), 'ton_wallet', WALLET)
     monkeypatch.setattr(get_settings(), 'toncenter_api_key', 'test')  # no 1 rps pause
-    state = {'txs': [], 'jettons': [], 'usdt_balance': 10**9}
+    state = {'txs': [], 'jettons': [], 'usdt_balance': 10**9, 'gram_balance': 12_480_000_000}
 
     async def usd():
         return {'TON': 3.0, 'USDT': 1.0}
@@ -886,7 +886,11 @@ def chain(monkeypatch):
     monkeypatch.setattr(ton, '_fetch_usd', usd)
     monkeypatch.setattr(ton, '_fetch_transactions', txs)
     monkeypatch.setattr(ton, '_fetch_jetton_transfers', jettons)
+    async def gram_balance(owner):
+        return state['gram_balance']
+
     monkeypatch.setattr(ton, '_usdt_wallet', usdt_wallet)
+    monkeypatch.setattr(ton, '_gram_balance', gram_balance)
     return state
 
 
@@ -980,6 +984,22 @@ async def test_usdt_topup_end_to_end(http, chain):
     # the same comment paid in GRAM does not complete a USDT order (and it is already paid anyway)
     chain['txs'][:] = [gram_tx('g9', comment, 10**9)]
     assert (await ton.poll())['credited'] == 0
+
+
+async def test_wallet_balances(http, chain):
+    """The top-up cards show what the connected wallet holds; bad addresses are refused."""
+    from app.services import ton
+
+    r = await _redis()
+    await r.delete(ton.RATE_KEY, f'ton:wallet:{PAYER.upper()}')
+    chain['usdt_balance'] = 410_000
+    w = (await http.get('/api/ton/wallet', params={'address': PAYER}, headers=auth(5404))).json()
+    assert w == {'address': ton.friendly(PAYER, bounceable=False), 'gram': 12.48, 'usdt': 0.41, 'gram_usd': 37.44, 'usdt_usd': 0.41}
+    chain['usdt_balance'] = None  # never held USDT; still cached for 20 s, so the next read is the same
+    assert (await http.get('/api/ton/wallet', params={'address': ton.friendly(PAYER)}, headers=auth(5404))).json()['usdt'] == 0.41
+    await r.delete(f'ton:wallet:{PAYER.upper()}')
+    assert (await http.get('/api/ton/wallet', params={'address': PAYER}, headers=auth(5404))).json()['usdt'] == 0
+    assert (await http.get('/api/ton/wallet', params={'address': 'nope'}, headers=auth(5404))).status_code == 422
 
 
 async def _order_comment(order_id: str) -> str:

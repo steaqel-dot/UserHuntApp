@@ -409,6 +409,7 @@ function route(method: string, path: string, body: any): unknown {
       custom_max: 10000,
       crypto: { gram: 52.68, usdt: 66.56 },
     };
+  if (p === '/ton/wallet') return { address: 'UQAr9YLqnZHf4w7HIJyfujrw32EADu7saljfwv9tuE_01B-d', gram: 12.48, usdt: 0.41, gram_usd: 9.72, usdt_usd: 0.41 };
   if (p === '/ton/orders' && method === 'POST') {
     lastOrder = { q: body.stars, p: 0 };
     const [rate, step] = body.asset === 'usdt' ? [66.56, 100] : [52.68, 1000];
