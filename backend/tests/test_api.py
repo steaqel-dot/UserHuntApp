@@ -809,3 +809,24 @@ async def test_polling_mode_removes_webhook(fake_bot, monkeypatch):
     calls.clear()
     await m.configure_bot()
     assert calls == ['set', 'menu']
+
+
+async def test_public_status_shows_bot_health_without_secrets(http):
+    import os
+
+    r = await http.get('/api/status')
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body['bot']) >= {'mode', 'polling', 'updates', 'last_error'}
+    assert body['webhook']['set'] is True and body['webhook']['last_error'] == 'Connection timed out'
+    assert os.environ['BOT_TOKEN'] not in r.text and os.environ['WEBHOOK_SECRET'] not in r.text
+
+
+def test_get_me_tolerates_missing_capability_flags():
+    """A getMe without the newest Bot API flags must still parse, or polling never starts."""
+    from aiogram.types import BotFullInfo
+
+    import app.bot.instance  # noqa: F401 — applies the lenient model
+
+    me = BotFullInfo.model_validate({'id': 1, 'is_bot': True, 'first_name': 'UH', 'username': 'uh_bot'})
+    assert me.username == 'uh_bot' and me.can_manage_bots is False

@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # How the bot receives updates (payments, /start, support replies): 'polling' asks Telegram itself
     # from the always-on web service and needs no public URL; 'webhook' lets Telegram call /api/telegram/webhook.
     bot_mode: Literal['polling', 'webhook'] = 'polling'
+    # Bot API server; empty = api.telegram.org (set it to a local Bot API server or a test stub)
+    telegram_api_url: str = ''
     # HTTPS origin where the Mini App is served. On Render it defaults to RENDER_EXTERNAL_URL.
     public_url: str = ''
     admin_ids: Annotated[list[int], NoDecode] = []
