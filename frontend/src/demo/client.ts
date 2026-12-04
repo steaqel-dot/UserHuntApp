@@ -115,7 +115,7 @@ const monitors: Monitor[] = [
 
 const SYL = ['ka', 'lo', 'mi', 'ra', 'ze', 'no', 'vi', 'ta', 'ru', 'xo', 'ly', 'qu', 'fe', 'sa', 'do', 'ne'];
 const rnd = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const genName = () => rnd(SYL) + rnd(SYL) + (Math.random() < 0.4 ? rnd(SYL).slice(0, 1) : '');
+const genName = () => rnd(SYL) + rnd(SYL) + rnd(SYL).slice(0, 1) + (Math.random() < 0.4 ? rnd(SYL).slice(0, 1) : '');
 
 interface Sim {
   job: SearchJob;
