@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useJob, useStopJob } from '../api/hooks';
-import { ISearch, IStop } from '../components/Icons';
+import { ISearch } from '../components/Icons';
 import { UsernameRow } from '../components/username';
 import { Button, Empty, ErrorState, Loading, Notice, useErrorText, useToast } from '../components/ui';
 import { useT, type TKey } from '../i18n';
@@ -39,14 +39,14 @@ function useElapsed(from: string, on: boolean) {
  * Live drum: spins fast between checks, then lands on each name the checker REALLY checked
  * (from job.recent) with its real status. Counters and found names come from the server too.
  */
-function Drum({ job, paused }: { job: Job; paused: boolean }) {
+function Drum({ job, paused, onStop, stopping }: { job: Job; paused: boolean; onStop: () => void; stopping: boolean }) {
   const { t } = useT();
   const still = paused || job.status === 'queued' || reducedMotion();
   const seen = useRef(new Set(job.recent.map((r) => r.username)));
   const queue = useRef<Checked[]>([]);
   const shownRef = useRef<Checked | null>(job.recent[0] ?? null);
   const [shown, setShown] = useState<Checked | null>(shownRef.current);
-  const [prev, setPrev] = useState<string[]>(job.recent.slice(1, 3).map((r) => r.username));
+  const [hist, setHist] = useState<Checked[]>(job.recent.slice(0, 6));
   const [spinning, setSpinning] = useState(false);
   const [land, setLand] = useState(0);
   const [blur, setBlur] = useState<string[]>([]);
@@ -80,9 +80,8 @@ function Drum({ job, paused }: { job: Job; paused: boolean }) {
       timer = setTimeout(
         () => {
           if (!alive) return;
-          const before = shownRef.current;
-          if (before) setPrev((p) => [before.username, ...p].slice(0, 2));
           shownRef.current = item;
+          setHist((h) => [item, ...h.filter((x) => x.username !== item.username)].slice(0, 6));
           setShown(item);
           setSpinning(false);
           setLand((k) => k + 1);
@@ -99,9 +98,8 @@ function Drum({ job, paused }: { job: Job; paused: boolean }) {
   }, [still, f.length_min, f.length_max]);
 
   const free = shown?.status === 'free';
-  const C = 2 * Math.PI * 24;
-  const found = job.results.slice(0, job.target);
-  const cells = job.target <= 10 ? job.target : found.length + 1;
+  const pctChecked = Math.min(100, (job.checked / Math.max(1, job.max_checks)) * 100);
+  const pctFound = Math.min(100, (job.found / Math.max(1, job.target)) * 100);
 
   return (
     <div className={`drum-card ${spinning ? 'spin' : ''} ${paused ? 'paused' : ''}`}>
@@ -109,6 +107,9 @@ function Drum({ job, paused }: { job: Job; paused: boolean }) {
         <i />
         {paused ? t('job.paused') : job.status === 'queued' ? t('job.status.queued') : t('job.hunting')}
         <span className="tm">{elapsed}</span>
+        <button type="button" className="dc-stop" onClick={onStop} disabled={stopping}>
+          {stopping ? <span className="spinner" /> : t('job.stopShort')}
+        </button>
       </div>
       <div className="dc-lane">
         <div className="bg" aria-hidden>
@@ -116,8 +117,6 @@ function Drum({ job, paused }: { job: Job; paused: boolean }) {
             <span key={i}>@{n}</span>
           ))}
         </div>
-        {prev[0] && <div className="ghost g1">@{prev[0]}</div>}
-        {prev[1] && <div className="ghost g2">@{prev[1]}</div>}
         {shown ? (
           <div key={land} className={`res ${free ? 'free' : ''}`}>
             @{shown.username}
@@ -127,41 +126,32 @@ function Drum({ job, paused }: { job: Job; paused: boolean }) {
           !spinning && <div className="res wait">{t('job.scanWait')}</div>
         )}
       </div>
-      <div className="dc-nums">
-        <div className="ring">
-          <svg width="58" height="58" aria-hidden>
-            <circle cx="29" cy="29" r="24" fill="none" stroke="var(--hair)" strokeWidth="6" />
-            <circle
-              cx="29"
-              cy="29"
-              r="24"
-              fill="none"
-              stroke="#22c55e"
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeDasharray={C}
-              strokeDashoffset={C * (1 - Math.min(1, job.found / job.target))}
-            />
-          </svg>
-          <span>
-            {job.found}/{job.target}
-          </span>
+      {hist.length > 0 && (
+        <div className="dc-hist">
+          {hist.map((r) => (
+            <span key={r.username} className={r.status === 'free' ? 'free' : ''}>
+              @{r.username}
+            </span>
+          ))}
         </div>
+      )}
+      <div className="dc-tiles">
         <div>
-          <b>{t('job.checkedOf', { n: job.checked, max: job.max_checks })}</b>
-          <small>{t('job.checkedL')}</small>
+          <b>{job.checked}</b>
+          <small>{t('job.checkedOfMax', { max: job.max_checks })}</small>
+          <div className="dc-bar">
+            <i style={{ width: `${pctChecked}%` }} />
+          </div>
         </div>
-      </div>
-      <div className="dc-found">
-        {Array.from({ length: cells }, (_, i) =>
-          found[i] ? (
-            <i key={found[i].username} className="f">
-              @{found[i].username}
-            </i>
-          ) : (
-            <i key={`e${i}`}>{job.target > 10 && i === found.length ? `+${job.target - found.length}` : ''}</i>
-          ),
-        )}
+        <div className="g">
+          <b>
+            {job.found}/{job.target}
+          </b>
+          <small>{t('job.foundL')}</small>
+          <div className="dc-bar">
+            <i style={{ width: `${pctFound}%` }} />
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -222,15 +212,12 @@ export default function SearchJob() {
 
       {active ? (
         <>
-          <Drum job={j} paused={Boolean(j.waiting_until)} />
+          <Drum job={j} paused={Boolean(j.waiting_until)} onStop={onStop} stopping={stop.isPending} />
           {j.waiting_until && (
             <Notice kind="warn">
               {t(j.waiting_reason === 'flood' ? 'job.waiting' : 'job.waitingService', { time: clockTime(j.waiting_until, lang) })}
             </Notice>
           )}
-          <Button variant="danger" block loading={stop.isPending} onClick={onStop}>
-            <IStop size={18} /> {t('job.stop')}
-          </Button>
         </>
       ) : (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
