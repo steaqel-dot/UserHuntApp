@@ -54,7 +54,7 @@ export function usePurchase() {
     }
   }
 
-  async function buy(body: { kind: 'requests'; product_id: number }, tag: string) {
+  async function buy(body: { kind: 'requests'; product_id?: number; quantity?: number }, tag: string) {
     if (busy) return;
     setBusy(tag);
     try {

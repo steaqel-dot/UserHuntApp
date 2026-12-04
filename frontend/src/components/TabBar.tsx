@@ -2,12 +2,11 @@ import { useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../i18n';
 import { haptic } from '../lib/telegram';
-import { IBag, IHome, IRadar, ISearch, IUser } from './Icons';
+import { IBag, IGrid, IHome, IUser } from './Icons';
 
 const tabs = [
   { to: '/', key: 'tab.home', Icon: IHome },
-  { to: '/search', key: 'tab.search', Icon: ISearch },
-  { to: '/monitor', key: 'tab.monitor', Icon: IRadar },
+  { to: '/tools', key: 'tab.tools', Icon: IGrid },
   { to: '/shop', key: 'tab.shop', Icon: IBag },
   { to: '/profile', key: 'tab.profile', Icon: IUser },
 ] as const;
@@ -26,7 +25,11 @@ export function TabBar() {
   const suppressClick = useRef(false);
   const [hover, setHover] = useState(-1);
 
-  const i = tabs.findIndex(({ to }) => (to === '/' ? pathname === '/' : pathname.startsWith(to)));
+  // the tools' own screens (search, monitoring, favorites) keep the «Инструменты» tab lit
+  const TOOL_PAGES = ['/tools', '/search', '/monitor', '/favorites'];
+  const i = tabs.findIndex(({ to }) =>
+    to === '/' ? pathname === '/' : to === '/tools' ? TOOL_PAGES.some((p) => pathname.startsWith(p)) : pathname.startsWith(to),
+  );
 
   const geometry = () => {
     const r = navRef.current!.getBoundingClientRect();
@@ -104,7 +107,7 @@ export function TabBar() {
             key={to}
             to={to}
             end={to === '/'}
-            className={({ isActive }) => [isActive && 'active', hover === n && 'hover'].filter(Boolean).join(' ')}
+            className={() => [i === n && 'active', hover === n && 'hover'].filter(Boolean).join(' ')}
             onClick={() => haptic.select()}
             draggable={false}
           >

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useJobs, useMe, useMonitors } from '../api/hooks';
-import { IChevron, IHistory, IRadar, ISearch, IStar, IWand } from '../components/Icons';
+import { IChevron, ISearch, IStar } from '../components/Icons';
 import { UsernameCheckForm } from '../components/UsernameInput';
 import { Button, Empty, ErrorState, Loading } from '../components/ui';
 import { JobRow } from './History';
@@ -31,75 +31,38 @@ export default function Home() {
         </button>
       </div>
 
-      <div>
-        <h1 className="page-title">{t('home.hello', { name: me.first_name })}</h1>
-        <p className="page-sub">{t('home.subtitle')}</p>
+      <div className="home-orb" aria-hidden>
+        <div className="ring" />
+        <div className="at">@</div>
+      </div>
+      <div className="home-hl">
+        <h1>
+          {t('home.title1')}
+          <br />
+          {t('home.title2')}
+        </h1>
+        <p>{t('home.lead')}</p>
       </div>
 
       <UsernameCheckForm onSubmit={quick.run} pending={quick.pending} />
+      <Button block onClick={() => nav('/search?tab=auto')}>
+        <ISearch size={18} /> {t('home.find')}
+      </Button>
 
-      <div className="balance-card">
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div className="lbl">{t('common.balance')}</div>
-          <div className="val">
-            {num(balance, lang)}
-            <small>{t('common.requestsWord', { n: me.balance })}</small>
-          </div>
-        </div>
-        <div className="acts">
-          <Button size="sm" onClick={() => nav('/shop')}>
-            <IStar size={16} /> {t('home.buy')}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => nav('/purchases')}>
-            <IHistory size={16} /> {t('home.historyShort')}
-          </Button>
-        </div>
-      </div>
-
-      <div className="section-title">{t('home.actions')}</div>
-      <div className="tiles">
-        <button className="tile" onClick={() => nav('/search?tab=auto')}>
-          <div className="row-icon">
-            <ISearch size={19} />
-          </div>
-          <div>
-            <div className="t">{t('home.auto')}</div>
-            <div className="s">{t('home.autoHint')}</div>
-          </div>
+      <div className="home-f3">
+        <button onClick={() => nav('/shop')}>
+          <b>
+            {num(balance, lang)} <IStar size={15} />
+          </b>
+          <small>{t('common.balance')}</small>
         </button>
-        <button className="tile" onClick={() => nav('/search?tab=generator')}>
-          <div className="row-icon">
-            <IWand size={19} />
-          </div>
-          <div>
-            <div className="t">{t('home.generator')}</div>
-            <div className="s">{t('home.generatorHint')}</div>
-          </div>
+        <button onClick={() => nav('/search?tab=auto')}>
+          <b>{t('home.fAuto')}</b>
+          <small>{t('home.fAutoL')}</small>
         </button>
-        <button className="tile" onClick={() => nav('/monitor')}>
-          <div className="row-icon">
-            <IRadar size={19} />
-          </div>
-          <div>
-            <div className="t">{t('home.monitor')}</div>
-            <div className="s">
-              {monitors.data
-                ? t('home.monitorsCount', {
-                    used: monitors.data.slots_used,
-                    total: monitors.data.slots_total,
-                  })
-                : t('home.monitorHint')}
-            </div>
-          </div>
-        </button>
-        <button className="tile" onClick={() => nav('/shop')}>
-          <div className="row-icon">
-            <IStar size={19} />
-          </div>
-          <div>
-            <div className="t">{t('home.buy')}</div>
-            <div className="s">{t('home.buyHint')}</div>
-          </div>
+        <button onClick={() => nav('/monitor')}>
+          <b>{monitors.data ? `${monitors.data.slots_used}/${monitors.data.slots_total}` : '24/7'}</b>
+          <small>{t('home.fWatchL')}</small>
         </button>
       </div>
 

@@ -100,9 +100,27 @@ export default function Monitor() {
 
   return (
     <div className="page">
-      <div>
-        <h1 className="page-title">{t('monitor.title')}</h1>
-        <p className="page-sub">{t('monitor.subtitle')}</p>
+      <div className="hero2 blue">
+        <div className="tc-rad" aria-hidden>
+          <i className="sw" />
+          <i className="bl b1" />
+          <i className="bl b2" />
+          <i className="bl b3" />
+        </div>
+        <span className="tc-k">{t('monitor.title')}</span>
+        <div className="big2">
+          {d.slots_used}
+          <small>{t('monitor.ofSlots', { total: d.slots_total })}</small>
+        </div>
+        <p>{t('monitor.heroText')}</p>
+        <div className="hero2-btns">
+          <Button className="onhero" onClick={() => setOpen(true)} disabled={free <= 0}>
+            <IPlus size={18} /> {t('monitor.addName')}
+          </Button>
+          <Button className="onhero-ghost" loading={busy === 'slot'} onClick={buySlot}>
+            {t('monitor.slotShort', { price: d.next_slot_price })}
+          </Button>
+        </div>
       </div>
 
       {!d.can_notify && (
@@ -114,22 +132,7 @@ export default function Monitor() {
         </div>
       )}
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div className="range-row">
-          <span className="label">{t('monitor.slots')}</span>
-          <b className="mono">{t('monitor.slotsUsed', { used: d.slots_used, total: d.slots_total })}</b>
-        </div>
-        <div className="progress"><i style={{ width: `${d.slots_total ? (d.slots_used / d.slots_total) * 100 : 0}%` }} /></div>
-        <div className="row-gap">
-          <Button onClick={() => setOpen(true)} disabled={free <= 0}>
-            <IPlus size={18} /> {t('monitor.add')}
-          </Button>
-          <Button variant="secondary" loading={busy === 'slot'} onClick={buySlot}>
-            {t('monitor.buySlot', { price: d.next_slot_price })}
-          </Button>
-        </div>
-        <div className="hint center">{t('monitor.slotForever')}</div>
-      </div>
+      <div className="hint center" style={{ marginTop: -4 }}>{t('monitor.slotForever')}</div>
 
       {d.items.length === 0 ? (
         <div className="card tinted"><Empty icon={<IRadar size={24} />} text={t('monitor.empty')} /></div>

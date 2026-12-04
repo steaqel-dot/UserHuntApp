@@ -1,15 +1,23 @@
+import { useState } from 'react';
 import { useMe, useShop } from '../api/hooks';
 import { IRadar, ISearch, IStar } from '../components/Icons';
-import { ErrorState, Loading, Notice } from '../components/ui';
+import { Button, ErrorState, Loading, Notice } from '../components/ui';
 import { useT } from '../i18n';
 import { num } from '../lib/format';
+import { useCountUp } from '../lib/motion';
 import { usePurchase } from '../lib/usePurchase';
+import { Fan } from './Tools';
+
+const QUICK = [50, 100, 250, 500];
 
 export default function Shop() {
   const { t, lang } = useT();
   const me = useMe().data!;
   const shop = useShop();
   const { buy, buySlot, busy } = usePurchase();
+  const balance = useCountUp(me.balance);
+  const [raw, setRaw] = useState('100');
+  const amount = Number(raw) || 0;
 
   if (shop.isPending)
     return (
@@ -26,51 +34,77 @@ export default function Shop() {
     );
   const s = shop.data;
 
-  // "Best value" = the biggest bonus relative to the price.
-  const best = s.products.length > 1 ? [...s.products].sort((a, b) => b.quantity / b.price_stars - a.quantity / a.price_stars)[0] : null;
-  const bestId = best && best.quantity > best.price_stars ? best.id : null;
+  const min = s.custom_min ?? 10;
+  const max = s.custom_max ?? 10000;
+  const ok = amount >= min && amount <= max;
+  const bonusPacks = s.products.filter((p) => p.quantity > p.price_stars);
+  const fan = s.products.slice(-3).map((p) => `+${num(p.quantity, lang)} ⭐`);
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h1 className="page-title">{t('shop.title')}</h1>
-        <div style={{ textAlign: 'right' }}>
-          <div className="hint">{t('shop.balance')}</div>
-          <b className="mono">{t('common.requestsLong', { n: num(me.balance, lang) })}</b>
+      <div className="hero2 gold">
+        {fan.length > 0 && <Fan items={fan} tone="gold" />}
+        <span className="tc-k">{t('shop.balance')}</span>
+        <div className="big2">
+          {num(balance, lang)}
+          <small>⭐</small>
         </div>
+        <p>{t('shop.requestsHint')}</p>
       </div>
 
-      <div className="section-title">{t('shop.requests')}</div>
-      <p className="hint" style={{ margin: '-6px 4px 0' }}>
-        {t('shop.requestsHint')}
-      </p>
-      <div className="pkg-grid">
-        {s.products.map((p, i) => {
-          const last = i === s.products.length - 1 && s.products.length % 2 === 1;
-          const bonus = p.quantity - p.price_stars;
-          return (
-            <button
-              key={p.id}
-              className={`pkg ${p.id === bestId ? 'best' : ''} ${last ? 'wide' : ''}`}
-              onClick={() => buy({ kind: 'requests', product_id: p.id }, `p${p.id}`)}
-              disabled={!!busy}
-            >
-              {p.id === bestId && <span className="flag">{t('shop.best')}</span>}
-              <div>
-                <div className="q">+{num(p.quantity, lang)} ⭐</div>
-                {bonus > 0 ? (
-                  <span className="bonus">{t('shop.bonus', { n: num(bonus, lang) })}</span>
-                ) : (
-                  <div className="ql">{t('common.balance')}</div>
-                )}
-              </div>
-              <div style={last ? { textAlign: 'right' } : undefined}>
-                <div className="p">{busy === `p${p.id}` ? <span className="spinner" /> : t('shop.perRequest', { p: num(p.price_stars, lang) })}</div>
-              </div>
+      <form
+        className="card topup"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) buy({ kind: 'requests', quantity: amount }, 'custom');
+        }}
+      >
+        <div className="topup-h">
+          <b>{t('shop.custom')}</b>
+          <span className="hint">{t('shop.range', { min: num(min, lang), max: num(max, lang) })}</span>
+        </div>
+        <label className="topup-in">
+          <input
+            inputMode="numeric"
+            value={raw}
+            onChange={(e) => setRaw(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            placeholder="100"
+            aria-label={t('shop.custom')}
+          />
+          <span>⭐</span>
+        </label>
+        <div className="topup-chips">
+          {QUICK.map((v) => (
+            <button type="button" key={v} className={amount === v ? 'on' : ''} onClick={() => setRaw(String(v))}>
+              {num(v, lang)}
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+        <div className="hint topup-note">{ok ? t('shop.checksApprox', { n: Math.floor(amount / s.check_price) }) : '\u00a0'}</div>
+        <Button block type="submit" disabled={!ok || !!busy}>
+          {busy === 'custom' ? <span className="spinner" /> : t('shop.topUp', { n: ok ? num(amount, lang) : '…' })}
+        </Button>
+      </form>
+
+      {bonusPacks.length > 0 && (
+        <>
+          <div className="section-title">{t('shop.packs')}</div>
+          <div className="list">
+            {bonusPacks.map((p) => (
+              <button key={p.id} className="row" disabled={!!busy} onClick={() => buy({ kind: 'requests', product_id: p.id }, `p${p.id}`)}>
+                <div className="row-icon gold">
+                  <IStar size={18} />
+                </div>
+                <div className="grow">
+                  <div className="title">+{num(p.quantity, lang)} ⭐</div>
+                  <span className="bonus">{t('shop.bonus', { n: num(p.quantity - p.price_stars, lang) })}</span>
+                </div>
+                <b>{busy === `p${p.id}` ? <span className="spinner" /> : t('shop.perRequest', { p: num(p.price_stars, lang) })}</b>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="section-title">{t('shop.prices')}</div>
       <div className="list price-list">
