@@ -45,13 +45,18 @@ export default function Profile() {
   return (
     <div className="page">
       <div className="pf-banner">
-        {me.photo_url ? <img className="pf-bg" src={me.photo_url} alt="" aria-hidden /> : null}
-        <div className="pf-glow" aria-hidden />
+        <div className="bnr">{me.photo_url && <i style={{ backgroundImage: `url("${me.photo_url.replace(/"/g, '%22')}")` }} />}</div>
         <div className="avatar pf-ava">{me.photo_url ? <img src={me.photo_url} alt="" /> : me.first_name.slice(0, 1).toUpperCase()}</div>
       </div>
       <div className="pf-name">
-        <h1 className="page-title">{me.first_name}</h1>
-        {me.username && <div className="muted">@{me.username}</div>}
+        <div>
+          <h1 className="page-title">{me.first_name}</h1>
+          <div className="muted">{me.username ? `@${me.username}` : 'Telegram'}</div>
+        </div>
+        <button className="pf-chip" onClick={() => nav('/referrals')}>
+          <IGift size={14} />
+          {t('profile.invite')}
+        </button>
       </div>
 
       <div className="pf-bal">

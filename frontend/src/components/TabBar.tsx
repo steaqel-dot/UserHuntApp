@@ -2,12 +2,11 @@ import { useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '../i18n';
 import { haptic } from '../lib/telegram';
-import { IBag, IGrid, IHome, IUser } from './Icons';
+import { IGrid, IHome, IUser } from './Icons';
 
 const tabs = [
   { to: '/', key: 'tab.home', Icon: IHome },
   { to: '/tools', key: 'tab.tools', Icon: IGrid },
-  { to: '/shop', key: 'tab.shop', Icon: IBag },
   { to: '/profile', key: 'tab.profile', Icon: IUser },
 ] as const;
 
@@ -27,8 +26,14 @@ export function TabBar() {
 
   // the tools' own screens (search, monitoring, favorites) keep the «Инструменты» tab lit
   const TOOL_PAGES = ['/tools', '/search', '/monitor', '/favorites'];
+  // the shop and account screens open from the profile (balance → «Пополнить»)
+  const PROFILE_PAGES = ['/profile', '/shop', '/history', '/purchases', '/referrals', '/admin'];
   const i = tabs.findIndex(({ to }) =>
-    to === '/' ? pathname === '/' : to === '/tools' ? TOOL_PAGES.some((p) => pathname.startsWith(p)) : pathname.startsWith(to),
+    to === '/'
+      ? pathname === '/'
+      : to === '/tools'
+        ? TOOL_PAGES.some((p) => pathname.startsWith(p))
+        : PROFILE_PAGES.some((p) => pathname.startsWith(p)),
   );
 
   const geometry = () => {

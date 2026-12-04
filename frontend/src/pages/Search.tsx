@@ -25,6 +25,8 @@ const DEFAULT_FILTERS: SearchFilters = {
 };
 
 const PATTERNS: GeneratorPattern[] = ['pronounceable', 'word', 'repeat', 'word_number', 'short'];
+const PATTERN_ICON: Record<GeneratorPattern, string> = { pronounceable: '🗣', word: '📖', repeat: '🔁', word_number: '🔢', short: '⚡' };
+const PATTERN_EX: Record<GeneratorPattern, string> = { pronounceable: 'kavor', word: 'pixel', repeat: 'lolol', word_number: 'zenit7', short: 'qvexa' };
 const clean = (s: string) =>
   s
     .toLowerCase()
@@ -219,19 +221,16 @@ export default function Search() {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="field">
             <span className="label">{t('search.pattern')}</span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="gen-pats">
               {PATTERNS.map((p) => (
-                <button
-                  key={p}
-                  className={`pkg ${pattern === p ? 'best' : ''}`}
-                  style={{ padding: '12px 14px' }}
-                  onClick={() => (haptic.select(), setPattern(p))}
-                >
-                  <div style={{ fontWeight: 700 }}>{t(`search.pattern.${p}` as TKey)}</div>
-                  <div className="pp">{t(`search.patternHint.${p}` as TKey)}</div>
+                <button key={p} className={pattern === p ? 'on' : ''} onClick={() => (haptic.select(), setPattern(p))}>
+                  <i aria-hidden>{PATTERN_ICON[p]}</i>
+                  <b>{t(`search.pattern.${p}` as TKey)}</b>
+                  <code>@{PATTERN_EX[p]}</code>
                 </button>
               ))}
             </div>
+            <div className="hint">{t(`search.patternHint.${pattern}` as TKey)}</div>
           </div>
           {categoryBlock}
           {lengthBlock}

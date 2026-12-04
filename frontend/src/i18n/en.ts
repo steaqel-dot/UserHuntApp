@@ -236,6 +236,7 @@ export const en: Dict = {
   'profile.language': 'Language',
   'profile.admin': 'Admin panel',
   'profile.blocked': 'Account blocked',
+  'profile.invite': 'Friends',
   'profile.topUp': 'Top up',
   'profile.operations': 'Balance history',
 

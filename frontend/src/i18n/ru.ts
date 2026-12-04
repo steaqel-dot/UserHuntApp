@@ -234,6 +234,7 @@ export const ru = {
   'profile.language': 'Язык',
   'profile.admin': 'Админ-панель',
   'profile.blocked': 'Аккаунт заблокирован',
+  'profile.invite': 'Друзья',
   'profile.topUp': 'Пополнить',
   'profile.operations': 'История баланса',
 
