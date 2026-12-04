@@ -43,6 +43,8 @@ export const IReceipt = mk(<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d=
 export const IGift = mk(<><rect x="3" y="8" width="18" height="5" rx="1" /><path d="M5 13v8h14v-8M12 8v13" /><path d="M12 8S10 3 7.5 4.5 9 8 12 8Zm0 0s2-5 4.5-3.5S15 8 12 8Z" /></>);
 export const IGlobe = mk(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18" /></>);
 export const IShield = mk(<><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></>);
+export const IChat = mk(<><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1Z" /><path d="M8 10h8M8 13h5" /></>);
+export const ISend = mk(<><path d="M4 12 20 4l-6 16-3-7-7-1Z" /></>);
 export const IAlert = mk(<><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></>);
 export const IInfo = mk(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>);
 export const ICheck = mk(<path d="m5 12 5 5 9-10" />);

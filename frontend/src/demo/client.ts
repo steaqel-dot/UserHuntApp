@@ -65,6 +65,7 @@ const me = {
   monitors_used: 3,
   favorites_count: 4,
   found_total: 7,
+  support_unread: 0,
   referral_code: 'a7k2m9qp',
   is_admin: true,
   is_blocked: false,
@@ -262,6 +263,14 @@ const PRODUCTS = [
 ];
 let lastOrder = { q: 0, p: 0 };
 
+// support chat: the demo «admin» answers a moment after the user writes
+let supId = 100;
+const support: { id: number; from_admin: boolean; text: string; created_at: string; read: boolean }[] = [];
+const supportThreads = [
+  { user: { id: 501, first_name: 'Мария', username: 'maria' }, msgs: [{ id: 1, from_admin: false, text: 'Пополнила баланс, но звёзды не пришли', created_at: ago(12), read: false }] },
+  { user: { id: 502, first_name: 'Dan', username: null }, msgs: [{ id: 2, from_admin: false, text: 'Can I monitor more than 5 names?', created_at: ago(95), read: false }] },
+];
+
 function route(method: string, path: string, body: any): unknown {
   const [p, qs] = path.split('?');
   const q = new URLSearchParams(qs);
@@ -322,6 +331,38 @@ function route(method: string, path: string, body: any): unknown {
       sim.job.recent = [];
     }
     return tick(sim);
+  }
+  if (p === '/support') {
+    if (method === 'POST') {
+      const m = { id: ++supId, from_admin: false, text: String(body.text), created_at: new Date().toISOString(), read: false };
+      support.push(m);
+      if (support.filter((x) => !x.from_admin).length === 1)
+        setTimeout(() => {
+          m.read = true;
+          support.push({ id: ++supId, from_admin: true, text: 'Здравствуйте! Уже смотрим — ответим здесь в течение пары минут.', created_at: new Date().toISOString(), read: false });
+          me.support_unread = 1;
+        }, 2500);
+      return m;
+    }
+    me.support_unread = 0;
+    const out = { items: support.map((x) => ({ ...x })), has_more: false };
+    support.forEach((x) => x.from_admin && (x.read = true));
+    return out;
+  }
+  if (p === '/admin/support') {
+    return page(supportThreads.map((th) => ({ user: th.user, last: th.msgs[th.msgs.length - 1], unread: th.msgs.filter((m) => !m.from_admin && !m.read).length })));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'support') {
+    const th = supportThreads.find((x) => x.user.id === Number(seg[2]));
+    if (!th) throw new ApiError(404, 'NOT_FOUND', 'Not found');
+    if (method === 'POST') {
+      const m = { id: ++supId, from_admin: true, text: String(body.text), created_at: new Date().toISOString(), read: false };
+      th.msgs.push(m);
+      return m;
+    }
+    const out = { user: th.user, items: th.msgs.map((x) => ({ ...x })), has_more: false };
+    th.msgs.forEach((m) => !m.from_admin && (m.read = true));
+    return out;
   }
   if (seg[0] === 'favorites') {
     if (method === 'POST') favorites.set(body.username, { ...card(body.username, 'free'), is_favorite: true });
@@ -423,6 +464,7 @@ function route(method: string, path: string, body: any): unknown {
       searches_today: 318,
       checks_today: 21_904,
       monitors_active: 2411,
+      support_unread: 2,
       checker: {
         sessions_active: 4,
         sessions_cooldown: 1,

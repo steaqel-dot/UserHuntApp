@@ -792,3 +792,38 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .pf-admin svg:first-child { color: var(--accent); }
 .pf-admin .chev { margin-left: auto; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .pf-holo::before { animation: none; } }
+
+/* support chat */
+.pf-tile.slate { background: linear-gradient(135deg, #3b4a63, #151d2e); }
+.pf-support .gift { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, 0.12); }
+.pf-support .dot { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 0 3px #2a3448; }
+.pf-support > svg { opacity: 0.6; flex: none; }
+.chip-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: #ff4d6d; color: #fff; font-size: 11px; font-weight: 800; }
+.sup-head { display: flex; align-items: center; gap: 12px; }
+.sup-head .page-title { margin: 0; }
+.sup-ava { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #3b4a63, #151d2e); box-shadow: 0 8px 20px rgba(21, 29, 46, 0.25); }
+.sup-peer { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; }
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.chat-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: 76px; }
+.bubble { position: relative; max-width: 82%; padding: 9px 12px 7px; border-radius: 18px; box-shadow: var(--elev); animation: bubIn 0.25s var(--ease) both; }
+.bubble p { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.4; }
+.bubble time { display: flex; justify-content: flex-end; gap: 4px; margin-top: 3px; font-size: 11px; opacity: 0.6; }
+.bubble time i { font-style: normal; }
+.bubble .who { display: block; margin-bottom: 2px; font-size: 12.5px; color: var(--accent); }
+.bubble.mine { align-self: flex-end; border-bottom-right-radius: 6px; background: linear-gradient(160deg, #2d9cf0, #168de2); color: #fff; }
+.bubble.mine time i.seen { opacity: 1; }
+.bubble.theirs { align-self: flex-start; border-bottom-left-radius: 6px; background: var(--card); }
+@keyframes bubIn { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+.chat-bar { position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(var(--safe-b) + var(--tabbar-h) + var(--tabbar-gap) + 18px); display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 24px; background: var(--glass); box-shadow: var(--glass-edge), 0 10px 30px rgba(11, 18, 32, 0.1); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.chat-bar textarea { flex: 1; min-height: 40px; max-height: 140px; padding: 10px 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15.5px; line-height: 1.3; }
+.chat-send { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: linear-gradient(160deg, #2d9cf0, #168de2); color: #fff; cursor: pointer; transition: transform 0.15s, opacity 0.15s; }
+.chat-send:disabled { opacity: 0.35; cursor: default; }
+.chat-send:not(:disabled):active { transform: scale(0.92); }
+.sup-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 14px 90px; text-align: center; }
+.sup-empty .ico { font-size: 40px; line-height: 1; margin-bottom: 4px; }
+.sup-empty b { font-size: 18px; }
+.sup-empty p { margin: 0 0 8px; color: var(--text-2); font-size: 14px; line-height: 1.4; max-width: 300px; }
+.sup-topics { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sup-topics button { padding: 9px 14px; border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--elev); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.sup-topics button:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) { .bubble { animation: none; } }

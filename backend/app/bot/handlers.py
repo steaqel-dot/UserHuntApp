@@ -9,7 +9,8 @@ from sqlalchemy import update
 
 from app.db.models import User
 from app.db.session import sessionmaker
-from app.services import notifier, payments
+from app.config import get_settings
+from app.services import notifier, payments, support
 
 log = logging.getLogger(__name__)
 router = Router()
@@ -46,6 +47,25 @@ async def on_paid(message: Message):
     await payments.on_successful_payment(
         message.from_user.id, sp.invoice_payload, sp.telegram_payment_charge_id, sp.currency, sp.total_amount
     )
+
+
+@router.message(F.reply_to_message, F.text)
+async def on_admin_reply(message: Message):
+    """An admin answers a support request by replying to the bot's «#u<id>» notification."""
+    if message.from_user.id not in get_settings().admin_ids:
+        return
+    user_id = support.tagged_user(message.reply_to_message.text or message.reply_to_message.caption)
+    if user_id is None:
+        return
+    try:
+        async with sessionmaker()() as db:
+            await support.from_admin(db, message.from_user.id, user_id, message.text)
+            await support.mark_read(db, user_id, admin_side=True)
+    except Exception as e:  # noqa: BLE001 — tell the admin instead of failing silently
+        log.warning('support reply to %s failed: %s', user_id, e)
+        await message.reply(f'⚠️ Не отправлено: {e}')
+        return
+    await message.reply('✅ Ответ отправлен')
 
 
 def build_dispatcher() -> Dispatcher:

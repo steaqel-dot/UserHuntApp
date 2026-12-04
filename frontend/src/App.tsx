@@ -19,6 +19,7 @@ import History from './pages/History';
 import Favorites from './pages/Favorites';
 import Purchases from './pages/Purchases';
 import Referrals from './pages/Referrals';
+import Support from './pages/Support';
 import Admin from './pages/admin/Admin';
 
 const ROOTS = ['/', '/tools', '/profile'];
@@ -44,12 +45,15 @@ function BackButtonSync() {
   return null;
 }
 
-/** Handles deep links: startapp=u_<name> opens a card, ref_<code> is processed server-side on first auth. */
+/** Handles deep links: startapp=u_<name> opens a card, support / sup_<id> open the support chat
+ * (user / admin side), ref_<code> is processed server-side on first auth. */
 function StartParam() {
   const nav = useNavigate();
   useEffect(() => {
     const sp = tg?.initDataUnsafe.start_param;
     if (sp?.startsWith('u_')) nav(`/u/${sp.slice(2)}`);
+    else if (sp === 'support') nav('/support');
+    else if (sp?.startsWith('sup_')) nav(`/admin/support/${sp.slice(4)}`);
   }, []);
   return null;
 }
@@ -125,6 +129,7 @@ function Shell() {
         <Route path="/favorites" element={<Favorites />} />
         <Route path="/purchases" element={<Purchases />} />
         <Route path="/referrals" element={<Referrals />} />
+        <Route path="/support" element={<Support />} />
         {me.data.is_admin && <Route path="/admin/*" element={<Admin />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

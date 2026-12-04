@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import admin, me, monitors, search, shop, usernames
+from app.api import admin, me, monitors, search, shop, support, usernames
 from app.bot.handlers import build_dispatcher
 from app.bot.instance import close_bot, get_bot, resolve_bot_username
 from app.config import get_settings
@@ -85,7 +85,7 @@ async def unhandled(_: Request, e: Exception):
     return JSONResponse({'error': {'code': 'INTERNAL', 'message': 'Internal error'}}, status_code=500)
 
 
-for r in (me.router, usernames.router, search.router, monitors.router, shop.router, admin.router):
+for r in (me.router, usernames.router, search.router, monitors.router, shop.router, support.router, admin.router):
     app.include_router(r, prefix='/api')
 
 

@@ -25,12 +25,13 @@ from app.db.models import (
     Product,
     SearchJob,
     SessionStatus,
+    SupportMessage,
     User,
 )
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import get_redis
-from app.services import billing, notifier, payments, session_login, settings_store
+from app.services import billing, notifier, payments, session_login, settings_store, support
 
 router = APIRouter(prefix='/admin', dependencies=[Depends(admin_user)])
 
@@ -59,6 +60,7 @@ async def stats(db: AsyncSession = Depends(get_db)):
         'searches_today': await scalar(select(func.count()).where(SearchJob.created_at >= day)),
         'checks_today': await scalar(select(func.count()).where(Check.checked_at >= day)),
         'monitors_active': await scalar(select(func.count()).where(Monitor.active.is_(True))),
+        'support_unread': await scalar(select(func.count()).where(SupportMessage.from_admin.is_(False), SupportMessage.read_at.is_(None))),
         'checker': {
             'sessions_active': sess_counts.get(SessionStatus.active, 0),
             'sessions_cooldown': sess_counts.get(SessionStatus.cooldown, 0),
@@ -333,3 +335,56 @@ async def session_remove(session_id: int, db: AsyncSession = Depends(get_db)):
         raise AppError('NOT_FOUND', 'Session not found', status=404)
     await db.delete(row)
     await db.commit()
+
+
+# ---------------------------------------------------------------- support chat
+class SupportReply(BaseModel):
+    text: str = Field(min_length=1, max_length=support.MAX_LEN)
+
+
+@router.get('/support')
+async def support_threads(limit: int = 50, cursor: str | None = None, db: AsyncSession = Depends(get_db)):
+    """Users who wrote to support, newest conversation first, with what is still unanswered."""
+    limit, offset = page_params(limit, cursor)
+    last = select(SupportMessage.user_id, func.max(SupportMessage.id).label('last_id')).group_by(SupportMessage.user_id).subquery()
+    unread = (
+        select(SupportMessage.user_id, func.count().label('n'))
+        .where(SupportMessage.from_admin.is_(False), SupportMessage.read_at.is_(None))
+        .group_by(SupportMessage.user_id)
+        .subquery()
+    )
+    rows = (
+        await db.execute(
+            select(User, SupportMessage, unread.c.n)
+            .join(last, last.c.user_id == User.id)
+            .join(SupportMessage, SupportMessage.id == last.c.last_id)
+            .outerjoin(unread, unread.c.user_id == User.id)
+            .order_by(last.c.last_id.desc())
+            .offset(offset)
+            .limit(limit + 1)
+        )
+    ).all()
+    items = [
+        {'user': {'id': u.id, 'first_name': u.first_name, 'username': u.username}, 'last': support.msg_dict(m), 'unread': int(n or 0)}
+        for u, m, n in rows[:limit]
+    ]
+    return page(items, limit, offset, len(rows) > limit)
+
+
+@router.get('/support/{user_id}')
+async def support_thread(user_id: int, before: int | None = None, limit: int = 50, db: AsyncSession = Depends(get_db)):
+    u = await db.get(User, user_id)
+    if u is None:
+        raise AppError('NOT_FOUND', 'User not found', status=404)
+    rows, more = await support.history(db, user_id, before, max(1, min(limit, 100)))
+    out = {'user': {'id': u.id, 'first_name': u.first_name, 'username': u.username}, 'items': [support.msg_dict(m) for m in rows], 'has_more': more}
+    if not before:
+        await support.mark_read(db, user_id, admin_side=True)
+    return out
+
+
+@router.post('/support/{user_id}')
+async def support_answer(user_id: int, body: SupportReply, admin: User = Depends(admin_user), db: AsyncSession = Depends(get_db)):
+    out = support.msg_dict(await support.from_admin(db, admin.id, user_id, body.text))
+    await support.mark_read(db, user_id, admin_side=True)
+    return out

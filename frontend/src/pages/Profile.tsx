@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe, useSetLanguage } from '../api/hooks';
 import type { Lang } from '../api/types';
-import { IChevron, IGlobe, IHeart, IHistory, IRadar, IReceipt, IShield, IStar } from '../components/Icons';
+import { IChat, IChevron, IGlobe, IHeart, IHistory, IRadar, IReceipt, IShield, IStar } from '../components/Icons';
 import { useCountUp } from '../lib/motion';
 import { Seg, useErrorText, useToast } from '../components/ui';
 import { useT } from '../i18n';
@@ -84,6 +84,18 @@ export default function Profile() {
           <span className="go">{t('profile.call')}</span>
         </button>
       </div>
+
+      <button className="pf-tile slate pf-friends pf-support" onClick={() => nav('/support')}>
+        <span className="gift" aria-hidden>
+          <IChat size={28} />
+          {me.support_unread > 0 && <i className="dot" />}
+        </span>
+        <span className="t">
+          <b>{t('profile.support')}</b>
+          <small>{me.support_unread > 0 ? t('profile.supportNew', { n: me.support_unread }) : t('profile.supportSub')}</small>
+        </span>
+        <IChevron size={20} />
+      </button>
 
       <div className="card pf-lang">
         <b>
