@@ -4,9 +4,30 @@ import { reducedMotion } from '../lib/motion';
 
 const LAYERS = 24; // stacked copies give the «@» real thickness when it turns
 
+type Q = [number, number, number, number]; // w, x, y, z
+
+const mul = (a: Q, b: Q): Q => [
+  a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+  a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+  a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+  a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+];
+const axisAngle = (x: number, y: number, z: number, deg: number): Q => {
+  const len = Math.hypot(x, y, z) || 1;
+  const h = (deg * Math.PI) / 360;
+  const s = Math.sin(h) / len;
+  return [Math.cos(h), x * s, y * s, z * s];
+};
+const norm = (q: Q): Q => {
+  const l = Math.hypot(...q) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+};
+/** Rest pose: slight tilt, optionally with a gentle sway. */
+const pose = (rx: number, ry: number): Q => mul(axisAngle(1, 0, 0, rx), axisAngle(0, 1, 0, ry));
+
 /**
- * Big 3D «@» on the home screen: drag it to spin (with inertia), it slowly settles back
- * to a gentle sway when left alone.
+ * Big 3D «@» on the home screen: drag it any way — sideways, up/down, diagonally — and it
+ * tumbles with inertia, then eases back to a gentle sway when left alone.
  */
 export function SpinAt() {
   const box = useRef<HTMLDivElement>(null);
@@ -15,39 +36,44 @@ export function SpinAt() {
   useEffect(() => {
     const el = box.current!;
     const inner = body.current!;
-    let rx = -8;
-    let ry = -18;
-    let vx = 0;
-    let vy = 0;
+    let q = pose(-8, -18);
+    let wx = 0; // angular velocity in screen space, deg per frame
+    let wy = 0;
     let drag: { id: number; x: number; y: number; t: number } | null = null;
-    let lastTurn = 0;
+    let spun = 0; // total degrees turned, for a tick on every full turn
     let raf = 0;
     let idle = 0;
     const still = reducedMotion();
+    const K = 0.6; // degrees per dragged pixel
 
     const apply = () => {
-      inner.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+      const [w, x, y, z] = q;
+      const deg = (2 * Math.acos(Math.max(-1, Math.min(1, w))) * 180) / Math.PI;
+      inner.style.transform = deg < 0.001 ? 'none' : `rotate3d(${x}, ${y}, ${z}, ${deg}deg)`;
+    };
+    // turn by a screen-space drag/velocity: right → around Y, down → tips toward the viewer
+    const turn = (dx: number, dy: number) => {
+      const deg = Math.hypot(dx, dy);
+      if (deg < 1e-4) return;
+      q = norm(mul(axisAngle(-dy, dx, 0, deg), q));
+      const before = Math.floor(spun / 360);
+      spun += deg;
+      if (Math.floor(spun / 360) !== before) haptic.select();
     };
 
     const loop = (now: number) => {
       if (!drag) {
-        if (Math.abs(vy) > 0.02 || Math.abs(vx) > 0.02) {
-          ry += vy;
-          rx += vx;
-          vy *= 0.955;
-          vx *= 0.9;
+        if (Math.hypot(wx, wy) > 0.03) {
+          turn(wx, wy);
+          wx *= 0.955;
+          wy *= 0.955;
           idle = now;
-        } else if (!still) {
-          // back to a gentle sway: ease the nearest full turn home
-          const home = Math.round(ry / 360) * 360 - 18 + Math.sin(now / 1400) * 14;
-          ry += (home - ry) * Math.min(1, (now - idle) / 60000 + 0.02);
-          rx += (-8 + Math.sin(now / 1900) * 5 - rx) * 0.04;
-        }
-        rx = Math.max(-40, Math.min(40, rx));
-        const turn = Math.floor((ry + 180) / 360);
-        if (turn !== lastTurn) {
-          lastTurn = turn;
-          haptic.select();
+        } else if (now - idle > 500) {
+          // back home by the shortest way, then sway
+          let home = still ? pose(-8, -18) : pose(-8 + Math.sin(now / 1900) * 5, -18 + Math.sin(now / 1400) * 14);
+          if (home[0] * q[0] + home[1] * q[1] + home[2] * q[2] + home[3] * q[3] < 0) home = home.map((v) => -v) as Q;
+          const k = Math.min(1, (now - idle - 500) / 60000 + 0.03);
+          q = norm(q.map((v, i) => v + (home[i] - v) * k) as Q);
         }
         apply();
       }
@@ -56,26 +82,25 @@ export function SpinAt() {
 
     const down = (e: PointerEvent) => {
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
-      vx = vy = 0;
+      wx = wy = 0;
       el.setPointerCapture(e.pointerId);
       el.classList.add('grab');
     };
     const move = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
       const now = performance.now();
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
+      const dx = (e.clientX - drag.x) * K;
+      const dy = (e.clientY - drag.y) * K;
       const dt = Math.max(8, now - drag.t);
-      ry += dx * 0.6;
-      rx = Math.max(-40, Math.min(40, rx - dy * 0.4));
-      vy = ((dx * 0.6) / dt) * 16;
-      vx = ((-dy * 0.4) / dt) * 16;
+      turn(dx, dy);
+      wx = (dx / dt) * 16;
+      wy = (dy / dt) * 16;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now };
       apply();
     };
     const up = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
-      if (performance.now() - drag.t > 80) vx = vy = 0; // held still before letting go: no throw
+      if (performance.now() - drag.t > 80) wx = wy = 0; // held still before letting go: no throw
       drag = null;
       idle = performance.now();
       el.classList.remove('grab');
