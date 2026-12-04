@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import admin, me, monitors, search, shop, support, usernames
+from app.bot import status as bot_status
 from app.bot.handlers import build_dispatcher
 from app.bot.instance import close_bot, get_bot, resolve_bot_username
 from app.config import get_settings
@@ -25,6 +26,7 @@ from app.redis import close_redis
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO'), format='%(asctime)s %(levelname)s %(name)s: %(message)s')
 log = logging.getLogger('userhunt')
 dp = build_dispatcher()
+bot_status.install(dp)
 
 
 UPDATES = ['message', 'pre_checkout_query']
@@ -47,7 +49,18 @@ async def run_polling():
     """BOT_MODE=polling: the bot fetches its updates from Telegram itself, like a long-running bot
     process. aiogram retries with backoff on network errors, so a hiccup never loses a payment."""
     log.info('bot: polling for updates')
-    await dp.start_polling(get_bot(), allowed_updates=UPDATES, handle_signals=False, close_bot_session=False, polling_timeout=25)
+    while True:
+        bot_status.STATE['polling'] = True
+        try:
+            await dp.start_polling(get_bot(), allowed_updates=UPDATES, handle_signals=False, close_bot_session=False, polling_timeout=25)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 — e.g. getMe failed at start; never leave the bot deaf
+            log.exception('polling stopped')
+            bot_status.note_error(f'polling: {type(e).__name__}: {e}')
+        finally:
+            bot_status.STATE['polling'] = False
+        await asyncio.sleep(5)
 
 
 async def reconcile_loop():
@@ -77,11 +90,13 @@ async def lifespan(_: FastAPI):
     os.makedirs(s.media_dir, exist_ok=True)
     await resolve_bot_username()
     tasks: list[asyncio.Task] = []
+    bot_status.STATE.update(mode=s.bot_mode, started_at=int(time.time()))
     if os.getenv('SET_WEBHOOK_ON_START', '1') == '1':
         try:
             await configure_bot()
-        except Exception:  # noqa: BLE001 — API must still start; webhook can be set with the CLI
+        except Exception as e:  # noqa: BLE001 — API must still start; webhook can be set with the CLI
             log.exception('failed to configure the bot')
+            bot_status.note_error(f'configure: {type(e).__name__}: {e}')
         if s.bot_mode == 'polling':
             tasks.append(asyncio.create_task(run_polling()))
     if os.getenv('RECONCILE_PAYMENTS', '1') == '1':
@@ -137,6 +152,41 @@ async def telegram_webhook(request: Request):
     # Exceptions propagate -> HTTP 500 -> Telegram retries; payment handling is idempotent.
     await dp.feed_update(get_bot(), update)
     return {'ok': True}
+
+
+_hook_cache: dict = {'at': 0.0, 'value': None}
+
+
+@app.get('/api/status', include_in_schema=False)
+async def status():
+    """Public, secret-free health of the bot: is it receiving updates, the latest error, version."""
+    from app.redis import get_redis
+
+    if time.time() - _hook_cache['at'] > 30:
+        try:
+            info = await get_bot().get_webhook_info()
+            _hook_cache['value'] = {
+                'set': bool(info.url),
+                'pending': info.pending_update_count,
+                'last_error': info.last_error_message,
+                'last_error_at': info.last_error_date.timestamp() if info.last_error_date else None,
+            }
+        except Exception as e:  # noqa: BLE001
+            _hook_cache['value'] = {'error': f'{type(e).__name__}: {e}'[:200]}
+        _hook_cache['at'] = time.time()
+    last = None
+    try:
+        raw = await (await get_redis()).get('stars:last_reconcile')
+        last = json.loads(raw) if raw else None
+    except Exception:  # noqa: BLE001
+        pass
+    return {
+        'version': (os.getenv('RENDER_GIT_COMMIT') or '')[:7],
+        'now': int(time.time()),
+        'bot': bot_status.STATE,
+        'webhook': _hook_cache['value'],
+        'last_reconcile': last,
+    }
 
 
 @app.get('/api/healthz', include_in_schema=False)
