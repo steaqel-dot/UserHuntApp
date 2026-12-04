@@ -26,3 +26,30 @@ export function useCountUp(value: number, duration = 700): number {
   }, [value, duration]);
   return shown;
 }
+
+/**
+ * Counts to `value` one unit at a time, spreading the steps evenly over `period` ms
+ * (≈ the polling interval), so a live counter reads 98 → 99 → 100 instead of jumping by +4.
+ * Starts at the current value (no count-up from 0 on mount); drops instantly if the value goes down.
+ */
+export function useSteadyCount(value: number, period = 1500): number {
+  const [shown, setShown] = useState(value);
+  const cur = useRef(value);
+  useEffect(() => {
+    if (reducedMotion() || value <= cur.current) {
+      cur.current = value;
+      setShown(value);
+      return;
+    }
+    const delta = value - cur.current;
+    const every = Math.max(30, period / delta); // ms per tick
+    const by = Math.max(1, Math.round((delta * every) / period)); // >1 only for very big jumps
+    const t = setInterval(() => {
+      cur.current = Math.min(value, cur.current + by);
+      setShown(cur.current);
+      if (cur.current >= value) clearInterval(t);
+    }, every);
+    return () => clearInterval(t);
+  }, [value, period]);
+  return shown;
+}

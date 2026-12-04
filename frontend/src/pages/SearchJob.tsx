@@ -8,7 +8,7 @@ import { useT, type TKey } from '../i18n';
 import { clockTime, relTime } from '../lib/format';
 import type { SearchJob as Job } from '../api/types';
 import { confirmDialog } from '../lib/telegram';
-import { reducedMotion } from '../lib/motion';
+import { reducedMotion, useSteadyCount } from '../lib/motion';
 
 // Syllables for the blurred spin between real results (decoration only: never shown with a status).
 const SYL = 'ka ve lo mi ri to nu sa ze xo pa de fi qu ba co ya su me ra do ly vo ti'.split(' ');
@@ -51,6 +51,7 @@ function Drum({ job, paused, onStop, stopping }: { job: Job; paused: boolean; on
   const [land, setLand] = useState(0);
   const [blur, setBlur] = useState<string[]>([]);
   const elapsed = useElapsed(job.created_at, true);
+  const checked = useSteadyCount(job.checked);
   const f = job.filters;
 
   // queue the names checked since the last poll, oldest first (keep only the latest few)
@@ -98,7 +99,7 @@ function Drum({ job, paused, onStop, stopping }: { job: Job; paused: boolean; on
   }, [still, f.length_min, f.length_max]);
 
   const free = shown?.status === 'free';
-  const pctChecked = Math.min(100, (job.checked / Math.max(1, job.max_checks)) * 100);
+  const pctChecked = Math.min(100, (checked / Math.max(1, job.max_checks)) * 100);
   const pctFound = Math.min(100, (job.found / Math.max(1, job.target)) * 100);
 
   return (
@@ -137,7 +138,7 @@ function Drum({ job, paused, onStop, stopping }: { job: Job; paused: boolean; on
       )}
       <div className="dc-tiles">
         <div>
-          <b>{job.checked}</b>
+          <b>{checked}</b>
           <small>{t('job.checkedOfMax', { max: job.max_checks })}</small>
           <div className="dc-bar">
             <i style={{ width: `${pctChecked}%` }} />

@@ -723,6 +723,6 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .dc-tiles > .g { background: #f0fdf4; }
 .dc-tiles > .g b { color: #16a34a; }
 .dc-bar { height: 6px; border-radius: 3px; background: #e2e8f0; overflow: hidden; margin-top: 6px; }
-.dc-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4fc3ff, #0098ea); transition: width 0.5s var(--ease); }
+.dc-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4fc3ff, #0098ea); transition: width 0.25s linear; }
 .dc-tiles > .g .dc-bar i { background: linear-gradient(90deg, #4ade80, #16a34a); }
 @media (prefers-reduced-motion: reduce) { .drum-card.spin .dc-lane .bg { animation: none; } .dc-lane .res, .dc-hist span { animation: none; } }
