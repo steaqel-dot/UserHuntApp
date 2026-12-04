@@ -5,7 +5,7 @@ import { Button, ErrorState, Loading, Notice, Seg } from '../components/ui';
 import { useT } from '../i18n';
 import { num } from '../lib/format';
 import { useCountUp } from '../lib/motion';
-import { gram } from '../lib/ton';
+import { due as dueFor } from '../lib/ton';
 import { usePurchase } from '../lib/usePurchase';
 import { Fan } from './Tools';
 
@@ -15,8 +15,8 @@ export default function Shop() {
   const { t, lang } = useT();
   const me = useMe().data!;
   const shop = useShop();
-  const { buy, buyTon, buySlot, busy } = usePurchase();
-  const [cur, setCur] = useState<'xtr' | 'gram'>('xtr');
+  const { buy, buyCrypto, buySlot, busy } = usePurchase();
+  const [cur, setCur] = useState<'xtr' | 'gram' | 'usdt'>('xtr');
   const balance = useCountUp(me.balance);
   const [raw, setRaw] = useState('100');
   const amount = Number(raw) || 0;
@@ -41,10 +41,10 @@ export default function Shop() {
   const ok = amount >= min && amount <= max;
   const bonusPacks = s.products.filter((p) => p.quantity > p.price_stars);
   const fan = s.products.slice(-3).map((p) => `+${num(p.quantity, lang)} ⭐`);
-  const rate = s.ton?.stars_per_ton ?? null;
-  const inGram = cur === 'gram' && !!s.ton;
-  // same rounding as the server: up to 0.001 GRAM
-  const due = rate ? gram(Math.ceil((amount / rate) * 1e6) * 1e3) : '…';
+  const crypto = cur !== 'xtr' && s.crypto ? cur : null; // paying in GRAM / USDT
+  const rate = crypto ? s.crypto![crypto] : null;
+  const coin = crypto === 'usdt' ? 'USDT' : 'GRAM';
+  const due = rate && crypto ? dueFor(amount, rate, crypto) : '…';
 
   return (
     <div className="page">
@@ -63,8 +63,8 @@ export default function Shop() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!ok) return;
-          if (inGram) {
-            if (rate) buyTon(amount, 'custom');
+          if (crypto) {
+            if (rate) buyCrypto(amount, crypto, 'custom');
           } else buy({ kind: 'requests', quantity: amount }, 'custom');
         }}
       >
@@ -72,12 +72,13 @@ export default function Shop() {
           <b>{t('shop.custom')}</b>
           <span className="hint">{t('shop.range', { min: num(min, lang), max: num(max, lang) })}</span>
         </div>
-        {s.ton && (
+        {s.crypto && (
           <Seg
             value={cur}
             options={[
               { v: 'xtr', l: t('shop.payStars') },
               { v: 'gram', l: t('shop.payGram') },
+              { v: 'usdt', l: t('shop.payUsdt') },
             ]}
             onChange={setCur}
           />
@@ -102,22 +103,22 @@ export default function Shop() {
         <div className="hint topup-note">
           {!ok
             ? '\u00a0'
-            : inGram
+            : crypto
               ? rate
-                ? t('shop.gramQuote', { a: due, r: num(Math.floor(rate), lang) })
-                : t('shop.gramRateOff')
+                ? t('shop.cryptoQuote', { a: due, c: coin, r: num(Math.floor(rate), lang) })
+                : t('shop.cryptoRateOff')
               : t('shop.checksApprox', { n: Math.floor(amount / s.check_price) })}
         </div>
-        <Button block type="submit" disabled={!ok || !!busy || (inGram && !rate)}>
+        <Button block type="submit" disabled={!ok || !!busy || (!!crypto && !rate)}>
           {busy === 'custom' ? (
             <span className="spinner" />
-          ) : inGram ? (
-            t('shop.payGramBtn', { a: ok ? due : '…' })
+          ) : crypto ? (
+            t('shop.payCryptoBtn', { a: ok ? due : '…', c: coin })
           ) : (
             t('shop.topUp', { n: ok ? num(amount, lang) : '…' })
           )}
         </Button>
-        {inGram && <p className="hint topup-gram">{t('shop.gramNote')}</p>}
+        {crypto && <p className="hint topup-gram">{t('shop.cryptoNote')}</p>}
       </form>
 
       {bonusPacks.length > 0 && (

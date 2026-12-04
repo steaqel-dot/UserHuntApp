@@ -16,8 +16,6 @@ services:
         sync: false
       - key: ADMIN_IDS
         sync: false
-      - key: TON_WALLET          # address that receives GRAM top-ups; empty = GRAM payments off
-        sync: false
       - key: TONCENTER_API_KEY   # optional, toncenter.com key for faster checks
         sync: false
       - key: TG_API_ID

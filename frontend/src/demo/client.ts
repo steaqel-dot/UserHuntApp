@@ -407,12 +407,13 @@ function route(method: string, path: string, body: any): unknown {
       referral_purchase_bonus: 15,
       custom_min: 10,
       custom_max: 10000,
-      ton: { stars_per_ton: 52.68 },
+      crypto: { gram: 52.68, usdt: 66.56 },
     };
   if (p === '/ton/orders' && method === 'POST') {
     lastOrder = { q: body.stars, p: 0 };
-    const nano = Math.ceil((body.stars / 52.68) * 1e6) * 1e3;
-    return { order_id: 'g' + Date.now(), stars: body.stars, address: 'UQdemo', amount_nano: String(nano), comment: 'UHDEMO2345', payload: '', expires_at: new Date(Date.now() + 1.2e6).toISOString() };
+    const [rate, step] = body.asset === 'usdt' ? [66.56, 100] : [52.68, 1000];
+    const amount = String(Math.ceil((body.stars / rate) * step) / step);
+    return { order_id: 'g' + Date.now(), stars: body.stars, asset: body.asset, amount, messages: [], expires_at: new Date(Date.now() + 1.2e6).toISOString() };
   }
   if (p === '/slots') {
     const price = 50 + Math.max(0, me.monitor_slots - 1) * 25;
@@ -432,7 +433,7 @@ function route(method: string, path: string, body: any): unknown {
   }
   if (p === '/orders')
     return page([
-      { id: 'o0', kind: 'requests', quantity: 200, price_stars: 0, currency: 'TON', amount_ton: '3.797', status: 'paid', created_at: ago(1200), paid_at: ago(1200) },
+      { id: 'o0', kind: 'requests', quantity: 200, price_stars: 0, currency: 'TON', amount_crypto: '3.797', status: 'paid', created_at: ago(1200), paid_at: ago(1200) },
       { id: 'o1', kind: 'requests', quantity: 530, price_stars: 500, status: 'paid', created_at: ago(2900), paid_at: ago(2900) },
       { id: 'o2', kind: 'requests', quantity: 260, price_stars: 250, status: 'paid', created_at: ago(9000), paid_at: ago(9000) },
     ]);

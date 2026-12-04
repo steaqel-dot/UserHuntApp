@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { newIdempotencyKey } from '../api/client';
 import { qk, useBuySlot, useCreateOrder, useShop } from '../api/hooks';
-import type { Order, TonOrder } from '../api/types';
+import { ApiError } from '../api/client';
+import type { CryptoAsset, Order, TonOrder } from '../api/types';
 import { useErrorText, useToast } from '../components/ui';
 import { useT } from '../i18n';
 import { haptic, openInvoice } from './telegram';
-import { payWithWallet } from './ton';
+import { connectedWallet, sendFromWallet } from './ton';
 
 /**
  * Stars purchase flow:
@@ -91,15 +92,32 @@ export function usePurchase() {
     qc.invalidateQueries({ queryKey: qk.ledger });
   }
 
-  /** GRAM top-up: the server quotes the amount at the market rate, the user's wallet sends it with
-   * the order's comment (TON Connect), and the server credits the stars once the transfer is on-chain. */
-  async function buyTon(stars: number, tag: string) {
+  /** GRAM / USDT top-up: the server quotes the amount at the market rate, the user's wallet sends it
+   * with the order's comment (TON Connect), and the server credits the stars once it is on-chain. */
+  async function buyCrypto(stars: number, asset: CryptoAsset, tag: string) {
     if (busy) return;
     setBusy(tag);
     try {
-      const o = await api<TonOrder>('/ton/orders', { method: 'POST', body: { stars }, idempotencyKey: true });
+      let sender: string;
       try {
-        await payWithWallet(o);
+        sender = await connectedWallet();
+      } catch {
+        return toast(t('shop.cancelled'));
+      }
+      let o: TonOrder;
+      try {
+        o = await api<TonOrder>('/ton/orders', { method: 'POST', body: { stars, asset, sender }, idempotencyKey: true });
+      } catch (e) {
+        haptic.error();
+        if (e instanceof ApiError && e.code === 'INSUFFICIENT_FUNDS') {
+          const d = (e.details ?? {}) as { need?: string; have?: string };
+          return toast(t('shop.usdtLow', { need: d.need ?? '?', have: d.have ?? '0' }), 'error');
+        }
+        if (e instanceof ApiError && e.code === 'PAYMENT_UNAVAILABLE') return toast(t('shop.cryptoOff'), 'error');
+        return toast(errText(e), 'error');
+      }
+      try {
+        await sendFromWallet(o);
       } catch {
         return toast(t('shop.cancelled'));
       }
@@ -120,5 +138,5 @@ export function usePurchase() {
     }
   }
 
-  return { buy, buyTon, buySlot, busy };
+  return { buy, buyCrypto, buySlot, busy };
 }

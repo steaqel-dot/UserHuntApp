@@ -32,7 +32,7 @@ def order_dict(o: Order) -> dict:
         'quantity': o.quantity,
         'price_stars': o.price_stars,
         'currency': o.currency,
-        'amount_ton': str(o.amount_nano / 1e9) if o.amount_nano else None,
+        'amount_crypto': ton.human(o.amount_nano, ton.BY_CODE[o.currency]) if o.amount_nano and o.currency in ton.BY_CODE else None,
         'status': o.status.value,
         'created_at': o.created_at,
         'paid_at': o.paid_at,
@@ -54,20 +54,29 @@ async def shop(u: User = Depends(active_user), db: AsyncSession = Depends(get_db
         'referral_purchase_bonus': conf['referral_purchase_bonus'],
         'custom_min': payments.CUSTOM_MIN,
         'custom_max': payments.CUSTOM_MAX,
-        # TON top-ups: ⭐ per 1 TON at the market rate right now (None = price unavailable)
-        'ton': {'stars_per_ton': await ton.stars_per_ton(await get_redis())} if ton.enabled() else None,
+        # crypto top-ups: ⭐ per 1 GRAM / 1 USDT at the market rate right now (None = price unavailable)
+        'crypto': await ton.rates(await get_redis()) if ton.enabled() else None,
     }
 
 
 class CreateTonOrder(BaseModel):
     stars: int = Field(ge=payments.CUSTOM_MIN, le=payments.CUSTOM_MAX)
+    asset: Literal['gram', 'usdt'] = 'gram'
+    sender: str | None = Field(default=None, max_length=80)  # connected wallet; needed for USDT
 
 
 @router.post('/ton/orders')
 async def create_ton_order(body: CreateTonOrder, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
-    """Quotes `stars` in TON at the market rate; the wallet then sends exactly that with the comment."""
-    order = await ton.create_order(db, await get_redis(), u, body.stars, key)
-    return {'order_id': str(order.id), 'stars': order.quantity, **ton.order_payment(order)}
+    """Quotes `stars` in GRAM or USDT at the market rate and returns the messages for the wallet."""
+    order, messages = await ton.create_order(db, await get_redis(), u, body.stars, body.asset, body.sender, key)
+    return {
+        'order_id': str(order.id),
+        'stars': order.quantity,
+        'asset': body.asset,
+        'amount': ton.human(order.amount_nano, ton.ASSETS[body.asset]),
+        'messages': messages,
+        'expires_at': order.expires_at,
+    }
 
 
 class CreateOrder(BaseModel):
@@ -135,7 +144,7 @@ async def sync_order(order_id: str, u: User = Depends(active_user), db: AsyncSes
     o = await db.get(Order, oid)
     if o is None or o.user_id != u.id:
         raise AppError('NOT_FOUND', 'Order not found', status=404)
-    if o.status == OrderStatus.created and o.currency == 'TON':
+    if o.status == OrderStatus.created and o.currency != 'XTR':
         r = await get_redis()
         if await r.set('ton:sync_lock', '1', nx=True, ex=3):
             try:

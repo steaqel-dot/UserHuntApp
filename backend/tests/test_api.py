@@ -3,6 +3,7 @@
 import re
 import uuid
 
+import pytest
 from sqlalchemy import func, select
 
 from app.db.models import Ledger, LedgerReason, MonitorEvent, SearchJob
@@ -855,66 +856,148 @@ async def test_long_telegram_charge_id_is_credited(http):
     assert (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()['status'] == 'paid'
 
 
-async def test_ton_topup_end_to_end(http, monkeypatch):
-    """Quote at the market rate -> wallet transfer with the order's comment -> credited once;
-    an underpayment credits proportionally; foreign comments and bounced transfers are ignored."""
+WALLET = 'UQAr9YLqnZHf4w7HIJyfujrw32EADu7saljfwv9tuE_01B-d'
+PAYER = '0:' + '11' * 32
+PAYER_USDT_WALLET = '0:' + '22' * 32
+
+
+@pytest.fixture
+def chain(monkeypatch):
+    """Fake market prices and toncenter: $3 per GRAM, $1 per USDT, ⭐ = $0.015."""
     from app.config import get_settings
     from app.services import ton
 
-    monkeypatch.setattr(get_settings(), 'ton_wallet', 'UQ_test_wallet')
+    monkeypatch.setattr(get_settings(), 'ton_wallet', WALLET)
+    monkeypatch.setattr(get_settings(), 'toncenter_api_key', 'test')  # no 1 rps pause
+    state = {'txs': [], 'jettons': [], 'usdt_balance': 10**9}
+
+    async def usd():
+        return {'TON': 3.0, 'USDT': 1.0}
+
+    async def txs(limit=100):
+        return state['txs']
+
+    async def jettons(limit=100):
+        return state['jettons']
+
+    async def usdt_wallet(owner):
+        return (PAYER_USDT_WALLET, state['usdt_balance']) if state['usdt_balance'] is not None else None
+
+    monkeypatch.setattr(ton, '_fetch_usd', usd)
+    monkeypatch.setattr(ton, '_fetch_transactions', txs)
+    monkeypatch.setattr(ton, '_fetch_jetton_transfers', jettons)
+    monkeypatch.setattr(ton, '_usdt_wallet', usdt_wallet)
+    return state
+
+
+def gram_tx(h, comment, value, **kw):
+    return {'hash': h, 'description': {'aborted': False}, 'in_msg': {'source': PAYER, 'value': str(value), 'bounced': False,
+            'message_content': {'decoded': {'type': 'text_comment', 'comment': comment}}, **kw}}
+
+
+def usdt_tx(h, comment, amount, master='0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE', **kw):
+    return {'transaction_hash': h, 'transaction_aborted': False, 'jetton_master': master, 'amount': str(amount), 'source': PAYER,
+            'destination': '0:2BF582EA9D91DFE30EC7209C9FBA3AF0DF61000EEEEC6A58DFC2FF6DB84FF4D4',
+            'decoded_forward_payload': {'type': 'text_comment', 'comment': comment}, **kw}
+
+
+async def test_gram_topup_end_to_end(http, chain):
+    """Quote at the market rate -> wallet transfer with the order's comment -> credited once;
+    an underpayment credits proportionally; foreign comments and bounced transfers are ignored."""
+    from app.services import ton
+
     await (await _redis()).delete(ton.RATE_KEY)
-
-    async def price():
-        return 3.0  # $3 per TON, ⭐ = $0.015 -> 200 ⭐ per TON
-
-    monkeypatch.setattr(ton, '_fetch_ton_usd', price)
-    txs: list[dict] = []
-
-    async def fetch(limit=100):
-        return txs
-
-    monkeypatch.setattr(ton, '_fetch_transactions', fetch)
-
     uid = 5401
     start = (await me(http, uid))['balance']
     shop = (await http.get('/api/shop', headers=auth(uid))).json()
-    assert shop['ton'] == {'stars_per_ton': 200.0}
+    assert shop['crypto'] == {'gram': 200.0, 'usdt': pytest.approx(66.6667, rel=1e-4)}
 
     r = await http.post('/api/ton/orders', json={'stars': 100}, headers={**auth(uid), **key()})
     assert r.status_code == 200, r.text
     o = r.json()
-    assert o['amount_nano'] == '500000000' and o['address'] == 'UQ_test_wallet' and o['stars'] == 100
-    assert o['comment'].startswith('UH') and o['payload']
+    assert o['amount'] == '0.5' and o['stars'] == 100 and o['asset'] == 'gram'
+    (msg,) = o['messages']
+    assert msg['amount'] == '500000000' and ton.same_address(msg['address'], WALLET) and msg['payload']
+    comment = (await _order_comment(o['order_id']))
 
-    def tx(h, comment, value, **kw):
-        return {'hash': h, 'description': {'aborted': False}, 'in_msg': {'source': '0:abc', 'value': str(value), 'bounced': False,
-                'message_content': {'decoded': {'type': 'text_comment', 'comment': comment}}, **kw}}
-
-    txs[:] = [tx('h0', 'hello', 10**9), tx('h1', o['comment'], 500_000_000, bounced=True)]
+    chain['txs'][:] = [gram_tx('h0', 'hello', 10**9), gram_tx('h1', comment, 500_000_000, bounced=True)]
     s = (await http.post(f'/api/orders/{o["order_id"]}/sync', headers=auth(uid))).json()
     assert s['status'] == 'created' and (await me(http, uid))['balance'] == start
 
-    txs.append(tx('h2', o['comment'].lower(), 500_000_000))
+    chain['txs'].append(gram_tx('h2', comment.lower(), 500_000_000))
     await (await _redis()).delete('ton:sync_lock')
     s = (await http.post(f'/api/orders/{o["order_id"]}/sync', headers=auth(uid))).json()
-    assert s['status'] == 'paid' and s['currency'] == 'TON' and s['amount_ton'] == '0.5'
+    assert s['status'] == 'paid' and s['currency'] == 'TON' and s['amount_crypto'] == '0.5'
     assert (await me(http, uid))['balance'] == start + 100
     assert (await ton.poll())['credited'] == 0  # seen again: never twice
 
-    # underpaid order: 0.25 of 0.5 TON -> half the stars
+    # underpaid order: 0.25 of 0.5 GRAM -> half the stars
     o2 = (await http.post('/api/ton/orders', json={'stars': 100}, headers={**auth(uid), **key()})).json()
-    txs.append(tx('h3', o2['comment'], 250_000_000))
+    chain['txs'].append(gram_tx('h3', await _order_comment(o2['order_id']), 250_000_000))
     assert (await ton.poll())['credited'] == 1
     assert (await me(http, uid))['balance'] == start + 150
 
-    # Stars refunds cannot touch a TON order
+    # Stars refunds cannot touch a crypto order
     r = await http.post(f'/api/admin/payments/{o["order_id"]}/refund', headers=auth(1000))
     assert r.status_code == 409
 
 
-async def test_ton_off_without_wallet(http):
+async def test_usdt_topup_end_to_end(http, chain):
+    """USDT: a jetton transfer from the payer's own USDT wallet; a look-alike token with the same
+    comment is ignored; not enough USDT is refused before the wallet is asked."""
+    import base64
+
+    from app.services import ton
+
+    await (await _redis()).delete(ton.RATE_KEY)
+    uid = 5403
+    start = (await me(http, uid))['balance']
+
+    r = await http.post('/api/ton/orders', json={'stars': 100, 'asset': 'usdt'}, headers={**auth(uid), **key()})
+    assert r.status_code == 422  # the wallet must be connected first
+
+    chain['usdt_balance'] = 1_000_000  # 1 USDT, the order needs 1.5
+    r = await http.post('/api/ton/orders', json={'stars': 100, 'asset': 'usdt', 'sender': PAYER}, headers={**auth(uid), **key()})
+    assert r.status_code == 409 and r.json()['error']['details'] == {'need': '1.5', 'have': '1'}
+
+    chain['usdt_balance'] = 10**9
+    o = (await http.post('/api/ton/orders', json={'stars': 100, 'asset': 'usdt', 'sender': PAYER}, headers={**auth(uid), **key()})).json()
+    assert o['amount'] == '1.5'
+    (msg,) = o['messages']
+    assert ton.same_address(msg['address'], PAYER_USDT_WALLET) and msg['amount'] == str(ton.JETTON_GAS)
+    body = base64.b64decode(msg['payload'])
+    assert body[:4] == b'\xb5\xee\x9c\x72'
+    comment = await _order_comment(o['order_id'])
+    assert comment.encode() in body  # the comment rides in the forward payload
+
+    chain['jettons'][:] = [usdt_tx('j1', comment, 1_500_000, master='0:' + 'ab' * 32)]  # fake token
+    assert (await ton.poll())['credited'] == 0
+    chain['jettons'].append(usdt_tx('j2', comment, 1_500_000))
+    assert (await ton.poll())['credited'] == 1
+    assert (await me(http, uid))['balance'] == start + 100
+    o_ = (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()
+    assert o_['currency'] == 'USDT' and o_['amount_crypto'] == '1.5' and o_['status'] == 'paid'
+    # the same comment paid in GRAM does not complete a USDT order (and it is already paid anyway)
+    chain['txs'][:] = [gram_tx('g9', comment, 10**9)]
+    assert (await ton.poll())['credited'] == 0
+
+
+async def _order_comment(order_id: str) -> str:
+    import uuid as _uuid
+
+    from app.db.models import Order
+    from app.db.session import sessionmaker
+
+    async with sessionmaker()() as db:
+        return (await db.get(Order, _uuid.UUID(order_id))).pay_comment
+
+
+async def test_crypto_off_without_wallet(http, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), 'ton_wallet', '')
     shop = (await http.get('/api/shop', headers=auth(5402))).json()
-    assert shop['ton'] is None
+    assert shop['crypto'] is None
     r = await http.post('/api/ton/orders', json={'stars': 100}, headers={**auth(5402), **key()})
     assert r.status_code == 503
 
