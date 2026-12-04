@@ -31,7 +31,7 @@ export default function Purchases() {
                   <div className="title">{o.kind === 'slot' ? t('order.slot') : t('order.requests', { n: o.quantity })}</div>
                   <div className="sub">{dateTime(o.paid_at ?? o.created_at, lang)} · {t(`order.status.${o.status}` as TKey)}</div>
                 </div>
-                <b className="mono">{o.price_stars} ⭐</b>
+                <b className="mono">{o.currency === 'TON' ? `${o.amount_ton} GRAM` : `${o.price_stars} ⭐`}</b>
               </div>
             ))}
           </div>

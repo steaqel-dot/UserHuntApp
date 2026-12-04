@@ -32,6 +32,14 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = []
     init_data_max_age: int = 24 * 3600
 
+    # --- TON top-ups through TON Connect (off while TON_WALLET is empty) ---
+    ton_wallet: str = ''  # address that receives the payments
+    ton_network: Literal['mainnet', 'testnet'] = 'mainnet'
+    toncenter_api_key: str = ''  # optional: lifts toncenter's 1 request/second limit
+    toncenter_url: str = ''  # empty = toncenter.com for the network above
+    star_usd: float = 0.015  # what one ⭐ of balance is worth in USD; TON's market price is converted with it
+    ton_quote_ttl: int = 20 * 60  # seconds a quoted TON amount stays valid
+
     # --- MTProto (my.telegram.org -> API development tools) ---
     tg_api_id: int = 0
     tg_api_hash: str = ''
