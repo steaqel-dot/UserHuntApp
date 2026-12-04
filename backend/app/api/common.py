@@ -44,7 +44,7 @@ def page(items: list, limit: int, offset: int, has_more: bool) -> dict:
     return {'items': items, 'next_cursor': str(offset + limit) if has_more else None}
 
 
-def job_dict(j: SearchJob, results: list | None = None, recent: list | None = None) -> dict:
+def job_dict(j: SearchJob, results: list | None = None, recent: list | None = None, preview: list[str] | None = None) -> dict:
     wu = j.waiting_until if j.waiting_until and j.waiting_until > now() else None
     return {
         'id': str(j.id),
@@ -63,4 +63,5 @@ def job_dict(j: SearchJob, results: list | None = None, recent: list | None = No
         'finished_at': j.finished_at,
         'results': results if results is not None else [],
         'recent': recent or [],
+        'preview': preview or [],
     }

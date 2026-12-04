@@ -147,6 +147,9 @@ async def test_search_resumes_without_recharge(http, checker_env):
     assert st['status'] == 'done'
     assert st['found'] == 3 and len(st['results']) == 3
     assert all(c['status'] == 'free' for c in st['results'])
+    listed = (await http.get('/api/search', headers=auth(uid))).json()['items']
+    assert listed[0]['preview'] == [c['username'] for c in st['results']][:3]  # home timeline chips
+    assert (await me(http, uid))['found_total'] == 3
     names = client.calls[calls_before:]
     assert len(names) == len(set(names)), 'no username may be checked twice after resume'
 

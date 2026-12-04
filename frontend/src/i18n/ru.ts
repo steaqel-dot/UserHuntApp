@@ -93,6 +93,8 @@ export const ru = {
   'home.historyShort': 'История',
   'home.buy': 'Пополнить',
   'home.buyHint': 'Баланс в Telegram Stars',
+  'home.favL': 'избранное',
+  'home.foundOf': 'найдено {f} из {t}',
   'home.recent': 'Последние поиски',
   'home.noRecent': 'Запустите первый поиск — результаты сохранятся здесь',
   'home.monitorsCount': '{used} из {total} слотов',

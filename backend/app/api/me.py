@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import page, page_params
 from app.auth.deps import active_user, current_user
-from app.db.models import Favorite, Ledger, LedgerReason, Monitor, Order, OrderStatus, User
+from app.db.models import Favorite, Ledger, LedgerReason, Monitor, Order, OrderStatus, SearchJob, User
 from app.config import get_settings
 from app.db.session import get_db
 from app.errors import AppError
@@ -21,6 +21,7 @@ router = APIRouter()
 async def me_dict(db: AsyncSession, u: User) -> dict:
     used = (await db.execute(select(func.count()).where(Monitor.user_id == u.id, Monitor.active.is_(True)))).scalar_one()
     favs = (await db.execute(select(func.count()).where(Favorite.user_id == u.id))).scalar_one()
+    found = (await db.execute(select(func.coalesce(func.sum(SearchJob.found), 0)).where(SearchJob.user_id == u.id))).scalar_one()
     return {
         'id': u.id,
         'first_name': u.first_name,
@@ -31,6 +32,7 @@ async def me_dict(db: AsyncSession, u: User) -> dict:
         'monitor_slots': u.monitor_slots,
         'monitors_used': used,
         'favorites_count': favs,
+        'found_total': int(found),
         'referral_code': u.referral_code,
         'is_admin': u.is_admin,
         'is_blocked': u.is_blocked,
