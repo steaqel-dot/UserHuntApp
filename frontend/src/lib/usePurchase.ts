@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { newIdempotencyKey } from '../api/client';
 import { qk, useBuySlot, useCreateOrder, useShop } from '../api/hooks';
-import type { Order } from '../api/types';
+import type { Order, TonOrder } from '../api/types';
 import { useErrorText, useToast } from '../components/ui';
 import { useT } from '../i18n';
 import { haptic, openInvoice } from './telegram';
+import { payWithWallet } from './ton';
 
 /**
  * Stars purchase flow:
@@ -31,8 +32,8 @@ export function usePurchase() {
 
   /** Telegram already took the stars: ask the server to confirm the order (it looks the payment
    * up in Telegram itself if the confirmation has not arrived yet) until it is credited. */
-  async function waitPaid(orderId: string): Promise<Order | null> {
-    for (let i = 0; i < 30; i++) {
+  async function waitPaid(orderId: string, tries = 30): Promise<Order | null> {
+    for (let i = 0; i < tries; i++) {
       const o = await api<Order>(`/orders/${orderId}/sync`, { method: 'POST' }).catch(() => null);
       if (o && o.status !== 'created') return o;
       await new Promise((r) => setTimeout(r, i < 5 ? 800 : 2000));
@@ -83,5 +84,41 @@ export function usePurchase() {
     }
   }
 
-  return { buy, buySlot, busy };
+  function refresh() {
+    qc.invalidateQueries({ queryKey: qk.me });
+    qc.invalidateQueries({ queryKey: qk.shop });
+    qc.invalidateQueries({ queryKey: qk.orders });
+    qc.invalidateQueries({ queryKey: qk.ledger });
+  }
+
+  /** GRAM top-up: the server quotes the amount at the market rate, the user's wallet sends it with
+   * the order's comment (TON Connect), and the server credits the stars once the transfer is on-chain. */
+  async function buyTon(stars: number, tag: string) {
+    if (busy) return;
+    setBusy(tag);
+    try {
+      const o = await api<TonOrder>('/ton/orders', { method: 'POST', body: { stars }, idempotencyKey: true });
+      try {
+        await payWithWallet(o);
+      } catch {
+        return toast(t('shop.cancelled'));
+      }
+      toast(t('shop.tonWaiting'));
+      const order = await waitPaid(o.order_id, 45); // a block and the indexer take a few seconds
+      if (order?.status === 'paid') {
+        haptic.success();
+        toast(`${t('shop.paid')}: +${t('common.requestsLong', { n: order.quantity })}`, 'success');
+      } else {
+        toast(t('shop.tonSlow'));
+      }
+    } catch (e) {
+      haptic.error();
+      toast(errText(e), 'error');
+    } finally {
+      setBusy(null);
+      refresh();
+    }
+  }
+
+  return { buy, buyTon, buySlot, busy };
 }

@@ -84,6 +84,25 @@ async def reconcile_loop():
             log.exception('payment reconcile failed')
 
 
+async def ton_loop():
+    """Watches the TON wallet for incoming top-ups (the app also triggers a check right after paying)."""
+    from app.redis import get_redis
+    from app.services import ton
+
+    while True:
+        await asyncio.sleep(int(os.getenv('TON_POLL_EVERY', '15')))
+        try:
+            r = await get_redis()
+            if not await r.set('ton:poll_lock', '1', nx=True, ex=30):
+                continue
+            res = await ton.poll()
+            await r.set('ton:last_poll', json.dumps({**res, 'at': int(time.time())}))
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            log.warning('TON poll failed: %r', e)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     s = get_settings()
@@ -101,6 +120,8 @@ async def lifespan(_: FastAPI):
             tasks.append(asyncio.create_task(run_polling()))
     if os.getenv('RECONCILE_PAYMENTS', '1') == '1':
         tasks.append(asyncio.create_task(reconcile_loop()))
+        if s.ton_wallet:
+            tasks.append(asyncio.create_task(ton_loop()))
     yield
     for t in tasks:
         t.cancel()
@@ -174,10 +195,12 @@ async def status():
         except Exception as e:  # noqa: BLE001
             _hook_cache['value'] = {'error': f'{type(e).__name__}: {e}'[:200]}
         _hook_cache['at'] = time.time()
-    last = None
+    last = ton_last = None
     try:
-        raw = await (await get_redis()).get('stars:last_reconcile')
+        r = await get_redis()
+        raw, raw_ton = await r.get('stars:last_reconcile'), await r.get('ton:last_poll')
         last = json.loads(raw) if raw else None
+        ton_last = json.loads(raw_ton) if raw_ton else None
     except Exception:  # noqa: BLE001
         pass
     return {
@@ -186,7 +209,23 @@ async def status():
         'bot': bot_status.STATE,
         'webhook': _hook_cache['value'],
         'last_reconcile': last,
+        'ton': {'enabled': bool(get_settings().ton_wallet), 'last_poll': ton_last},
     }
+
+
+@app.get('/api/ton/manifest.json', include_in_schema=False)
+async def ton_manifest():
+    """TON Connect app manifest; wallets fetch it from anywhere, hence the open CORS."""
+    from app.services import ton
+
+    return JSONResponse(ton.manifest(), headers={'Access-Control-Allow-Origin': '*'})
+
+
+@app.get('/api/ton/icon.png', include_in_schema=False)
+async def ton_icon():
+    from fastapi.responses import FileResponse
+
+    return FileResponse(os.path.join(os.path.dirname(__file__), 'bot', 'assets', 'icon.png'), headers={'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=86400'})
 
 
 @app.get('/api/healthz', include_in_schema=False)

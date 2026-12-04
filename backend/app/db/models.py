@@ -151,6 +151,11 @@ class Order(Base):
     invoice_link: Mapped[str | None] = mapped_column(String(512))
     telegram_payment_charge_id: Mapped[str | None] = mapped_column(Text, unique=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True)
+    # 'XTR' = Telegram Stars invoice; 'TON' = transfer from the user's wallet (TON Connect)
+    currency: Mapped[str] = mapped_column(String(8), default='XTR', server_default='XTR')
+    amount_nano: Mapped[int | None] = mapped_column(BigInteger)  # TON due, at the rate quoted on creation
+    pay_comment: Mapped[str | None] = mapped_column(String(32), unique=True)  # identifies the transfer
+    expires_at: Mapped[datetime | None] = mapped_column(TS)  # the quote's validity
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     paid_at: Mapped[datetime | None] = mapped_column(TS)
     refunded_at: Mapped[datetime | None] = mapped_column(TS)

@@ -118,33 +118,42 @@ async def on_successful_payment(user_id: int, payload: str, charge_id: str, curr
             except Exception:  # noqa: BLE001
                 log.exception('automatic refund failed for charge %s', charge_id)
             return
-        if order.status == OrderStatus.paid:
-            return  # duplicate update
-        user = (await db.execute(select(User).where(User.id == user_id).with_for_update())).scalar_one()
-        prior_paid = (
-            await db.execute(select(func.count()).where(Order.user_id == user_id, Order.status == OrderStatus.paid))
-        ).scalar_one()
-        order.status = OrderStatus.paid
-        order.paid_at = datetime.now(UTC)
-        order.telegram_payment_charge_id = charge_id
-        tr = notifier.tr(user.language)
-        if order.kind == OrderKind.requests:
-            await billing.apply(db, user_id, order.quantity, LedgerReason.purchase, f'order:{order.id}', 'order', str(order.id))
-            notify.append((user_id, user.language, tr['paid_requests'].format(n=order.quantity)))
-        else:
-            user.monitor_slots += 1
-            user.slots_purchased += 1
-            notify.append((user_id, user.language, tr['paid_slot'].format(n=user.monitor_slots)))
-        if prior_paid == 0 and user.referred_by:
-            ref = await db.get(User, user.referred_by)
-            bonus = await settings_store.get(db, 'referral_purchase_bonus')
-            if ref is not None and await billing.apply(
-                db, ref.id, bonus, LedgerReason.referral_purchase, f'refbuy:{user_id}', 'user', str(user_id)
-            ):
-                notify.append((ref.id, ref.language, notifier.tr(ref.language)['ref_buy'].format(n=bonus)))
+        if not await complete(db, order, charge_id, notify):
+            return
         await db.commit()
     for uid, lang, text in notify:
         await notifier.send(uid, text, lang, effect='party')
+
+
+async def complete(db: AsyncSession, order: Order, charge_id: str, notify: list[tuple[int, str, str]]) -> bool:
+    """Marks a locked order paid and grants what it bought (plus the referrer's first-purchase
+    bonus). Shared by Stars and TON payments. The caller commits and then sends `notify`."""
+    if order.status == OrderStatus.paid:
+        return False  # duplicate update
+    user_id = order.user_id
+    user = (await db.execute(select(User).where(User.id == user_id).with_for_update())).scalar_one()
+    prior_paid = (
+        await db.execute(select(func.count()).where(Order.user_id == user_id, Order.status == OrderStatus.paid))
+    ).scalar_one()
+    order.status = OrderStatus.paid
+    order.paid_at = datetime.now(UTC)
+    order.telegram_payment_charge_id = charge_id
+    tr = notifier.tr(user.language)
+    if order.kind == OrderKind.requests:
+        await billing.apply(db, user_id, order.quantity, LedgerReason.purchase, f'order:{order.id}', 'order', str(order.id))
+        notify.append((user_id, user.language, tr['paid_requests'].format(n=order.quantity)))
+    else:
+        user.monitor_slots += 1
+        user.slots_purchased += 1
+        notify.append((user_id, user.language, tr['paid_slot'].format(n=user.monitor_slots)))
+    if prior_paid == 0 and user.referred_by:
+        ref = await db.get(User, user.referred_by)
+        bonus = await settings_store.get(db, 'referral_purchase_bonus')
+        if ref is not None and await billing.apply(
+            db, ref.id, bonus, LedgerReason.referral_purchase, f'refbuy:{user_id}', 'user', str(user_id)
+        ):
+            notify.append((ref.id, ref.language, notifier.tr(ref.language)['ref_buy'].format(n=bonus)))
+    return True
 
 
 RECONCILE_KEY = 'stars:tx_offset'
@@ -206,6 +215,8 @@ async def refund(db: AsyncSession, order: Order) -> Order:
     """Admin refund: returns Stars via refundStarPayment and takes back what was granted."""
     if order.status != OrderStatus.paid or not order.telegram_payment_charge_id:
         raise AppError('VALIDATION', 'Only paid orders can be refunded', status=409)
+    if order.currency != 'XTR':
+        raise AppError('VALIDATION', 'TON payments are returned manually from the wallet', status=409)
     await get_bot().refund_star_payment(user_id=order.user_id, telegram_payment_charge_id=order.telegram_payment_charge_id)
     user = (await db.execute(select(User).where(User.id == order.user_id).with_for_update())).scalar_one()
     if order.kind == OrderKind.requests:

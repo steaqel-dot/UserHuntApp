@@ -15,7 +15,7 @@ from app.db.models import LedgerReason, Order, OrderStatus, Product, User
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import get_redis
-from app.services import billing, payments, settings_store
+from app.services import billing, payments, settings_store, ton
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -31,6 +31,8 @@ def order_dict(o: Order) -> dict:
         'kind': o.kind.value,
         'quantity': o.quantity,
         'price_stars': o.price_stars,
+        'currency': o.currency,
+        'amount_ton': str(o.amount_nano / 1e9) if o.amount_nano else None,
         'status': o.status.value,
         'created_at': o.created_at,
         'paid_at': o.paid_at,
@@ -52,7 +54,20 @@ async def shop(u: User = Depends(active_user), db: AsyncSession = Depends(get_db
         'referral_purchase_bonus': conf['referral_purchase_bonus'],
         'custom_min': payments.CUSTOM_MIN,
         'custom_max': payments.CUSTOM_MAX,
+        # TON top-ups: ⭐ per 1 TON at the market rate right now (None = price unavailable)
+        'ton': {'stars_per_ton': await ton.stars_per_ton(await get_redis())} if ton.enabled() else None,
     }
+
+
+class CreateTonOrder(BaseModel):
+    stars: int = Field(ge=payments.CUSTOM_MIN, le=payments.CUSTOM_MAX)
+
+
+@router.post('/ton/orders')
+async def create_ton_order(body: CreateTonOrder, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    """Quotes `stars` in TON at the market rate; the wallet then sends exactly that with the comment."""
+    order = await ton.create_order(db, await get_redis(), u, body.stars, key)
+    return {'order_id': str(order.id), 'stars': order.quantity, **ton.order_payment(order)}
 
 
 class CreateOrder(BaseModel):
@@ -120,7 +135,15 @@ async def sync_order(order_id: str, u: User = Depends(active_user), db: AsyncSes
     o = await db.get(Order, oid)
     if o is None or o.user_id != u.id:
         raise AppError('NOT_FOUND', 'Order not found', status=404)
-    if o.status == OrderStatus.created:
+    if o.status == OrderStatus.created and o.currency == 'TON':
+        r = await get_redis()
+        if await r.set('ton:sync_lock', '1', nx=True, ex=3):
+            try:
+                await ton.poll()
+            except Exception:  # noqa: BLE001 — the periodic check will retry
+                log.exception('TON sync failed')
+        await db.refresh(o)
+    elif o.status == OrderStatus.created:
         r = await get_redis()
         if await r.set('stars:sync_lock', '1', nx=True, ex=4):
             try:

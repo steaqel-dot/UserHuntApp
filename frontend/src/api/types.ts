@@ -141,6 +141,8 @@ export interface Shop {
   referral_purchase_bonus: number;
   custom_min?: number;
   custom_max?: number;
+  /** GRAM (TON) top-ups; null when off. stars_per_ton is null while the price is unavailable. */
+  ton?: { stars_per_ton: number | null } | null;
 }
 
 export interface SearchTier {
@@ -153,6 +155,8 @@ export interface Order {
   kind: 'requests' | 'slot';
   quantity: number;
   price_stars: number;
+  currency?: 'XTR' | 'TON';
+  amount_ton?: string | null;
   status: 'created' | 'paid' | 'refunded' | 'expired';
   created_at: string;
   paid_at: string | null;
@@ -282,4 +286,14 @@ export interface SupportThread {
   user: SupportPeer;
   last: SupportMsg;
   unread: number;
+}
+
+export interface TonOrder {
+  order_id: string;
+  stars: number;
+  address: string;
+  amount_nano: string;
+  comment: string;
+  payload: string;
+  expires_at: string;
 }

@@ -853,3 +853,73 @@ async def test_long_telegram_charge_id_is_credited(http):
     await payments.on_successful_payment(uid, o['order_id'], charge, 'XTR', 15)
     assert (await me(http, uid))['balance'] == start + 15
     assert (await http.get(f'/api/orders/{o["order_id"]}', headers=auth(uid))).json()['status'] == 'paid'
+
+
+async def test_ton_topup_end_to_end(http, monkeypatch):
+    """Quote at the market rate -> wallet transfer with the order's comment -> credited once;
+    an underpayment credits proportionally; foreign comments and bounced transfers are ignored."""
+    from app.config import get_settings
+    from app.services import ton
+
+    monkeypatch.setattr(get_settings(), 'ton_wallet', 'UQ_test_wallet')
+    await (await _redis()).delete(ton.RATE_KEY)
+
+    async def price():
+        return 3.0  # $3 per TON, ⭐ = $0.015 -> 200 ⭐ per TON
+
+    monkeypatch.setattr(ton, '_fetch_ton_usd', price)
+    txs: list[dict] = []
+
+    async def fetch(limit=100):
+        return txs
+
+    monkeypatch.setattr(ton, '_fetch_transactions', fetch)
+
+    uid = 5401
+    start = (await me(http, uid))['balance']
+    shop = (await http.get('/api/shop', headers=auth(uid))).json()
+    assert shop['ton'] == {'stars_per_ton': 200.0}
+
+    r = await http.post('/api/ton/orders', json={'stars': 100}, headers={**auth(uid), **key()})
+    assert r.status_code == 200, r.text
+    o = r.json()
+    assert o['amount_nano'] == '500000000' and o['address'] == 'UQ_test_wallet' and o['stars'] == 100
+    assert o['comment'].startswith('UH') and o['payload']
+
+    def tx(h, comment, value, **kw):
+        return {'hash': h, 'description': {'aborted': False}, 'in_msg': {'source': '0:abc', 'value': str(value), 'bounced': False,
+                'message_content': {'decoded': {'type': 'text_comment', 'comment': comment}}, **kw}}
+
+    txs[:] = [tx('h0', 'hello', 10**9), tx('h1', o['comment'], 500_000_000, bounced=True)]
+    s = (await http.post(f'/api/orders/{o["order_id"]}/sync', headers=auth(uid))).json()
+    assert s['status'] == 'created' and (await me(http, uid))['balance'] == start
+
+    txs.append(tx('h2', o['comment'].lower(), 500_000_000))
+    await (await _redis()).delete('ton:sync_lock')
+    s = (await http.post(f'/api/orders/{o["order_id"]}/sync', headers=auth(uid))).json()
+    assert s['status'] == 'paid' and s['currency'] == 'TON' and s['amount_ton'] == '0.5'
+    assert (await me(http, uid))['balance'] == start + 100
+    assert (await ton.poll())['credited'] == 0  # seen again: never twice
+
+    # underpaid order: 0.25 of 0.5 TON -> half the stars
+    o2 = (await http.post('/api/ton/orders', json={'stars': 100}, headers={**auth(uid), **key()})).json()
+    txs.append(tx('h3', o2['comment'], 250_000_000))
+    assert (await ton.poll())['credited'] == 1
+    assert (await me(http, uid))['balance'] == start + 150
+
+    # Stars refunds cannot touch a TON order
+    r = await http.post(f'/api/admin/payments/{o["order_id"]}/refund', headers=auth(1000))
+    assert r.status_code == 409
+
+
+async def test_ton_off_without_wallet(http):
+    shop = (await http.get('/api/shop', headers=auth(5402))).json()
+    assert shop['ton'] is None
+    r = await http.post('/api/ton/orders', json={'stars': 100}, headers={**auth(5402), **key()})
+    assert r.status_code == 503
+
+
+async def test_ton_manifest(http):
+    m = (await http.get('/api/ton/manifest.json')).json()
+    assert m['name'] == 'UserHunt' and m['iconUrl'].endswith('/api/ton/icon.png')
+    assert (await http.get('/api/ton/icon.png')).headers['content-type'] == 'image/png'

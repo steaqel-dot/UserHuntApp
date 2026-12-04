@@ -621,6 +621,7 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .topup-chips button { border: 0; border-radius: 12px; padding: 9px 0; background: var(--glass, #fff); box-shadow: inset 0 0 0 1px var(--hair); font: inherit; font-weight: 700; color: var(--text); cursor: pointer; }
 .topup-chips button.on { background: var(--accent); color: #fff; box-shadow: none; }
 .topup-note { margin: -4px 2px 0; }
+.topup-gram { margin: -2px 2px 0; font-size: 12px; line-height: 1.4; }
 .row-icon.gold { background: #fff4d6; color: #e08a00; }
 .row-icon.gold svg { fill: #f5a524; }
 .hero2 .tc-bub { left: 50%; }
