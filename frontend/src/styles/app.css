@@ -722,9 +722,15 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 /* home: draggable 3D «@» */
 .spin-at { position: relative; width: 230px; height: 200px; margin: 0 auto -18px; perspective: 700px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .spin-at.grab { cursor: grabbing; }
-.spin-at-body { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.spin-at-body { position: absolute; inset: 0; z-index: 1; transform-style: preserve-3d; will-change: transform; }
 .spin-at-body span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 168px; font-weight: 900; line-height: 1; padding-bottom: 14px; backface-visibility: visible; }
-.spin-at-body .side { color: #0a6fc2; }
-.spin-at-body .front, .spin-at-body .back { background: linear-gradient(160deg, #d4f1ff 0%, #4fc3ff 32%, #168de2 62%, #0062b8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.spin-at-body .back { background: linear-gradient(160deg, #4fc3ff, #0062b8); -webkit-background-clip: text; background-clip: text; }
+.spin-at { --at-side: #0a6fc2; --at-face: linear-gradient(160deg, #d4f1ff 0%, #4fc3ff 32%, #168de2 62%, #0062b8 100%); --at-back: linear-gradient(160deg, #4fc3ff, #0062b8); }
+.spin-at-body .side { color: var(--at-side); transition: color 0.3s; }
+.spin-at-body .front, .spin-at-body .back { background: var(--at-face); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.spin-at-body .back { background: var(--at-back); -webkit-background-clip: text; background-clip: text; }
 .spin-at-shadow { position: absolute; left: 50%; bottom: 6px; width: 130px; height: 18px; margin-left: -65px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 80, 160, 0.28), transparent); filter: blur(2px); }
+.at-pop { position: absolute; left: 50%; top: 50%; z-index: 2; font-style: normal; pointer-events: none; will-change: transform, opacity; }
+.at-pop span { display: block; padding: 7px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; color: var(--text); background: var(--glass); box-shadow: var(--glass-edge), 0 8px 20px rgba(22, 141, 226, 0.14); white-space: nowrap; animation: chipBob 4.2s ease-in-out infinite; }
+.at-pop b { color: var(--accent); }
+@keyframes chipBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@media (prefers-reduced-motion: reduce) { .at-pop span { animation: none; } }
