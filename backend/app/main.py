@@ -27,18 +27,27 @@ log = logging.getLogger('userhunt')
 dp = build_dispatcher()
 
 
+UPDATES = ['message', 'pre_checkout_query']
+
+
 async def configure_bot():
-    """Registers the webhook and the menu button that opens the Mini App."""
+    """Sets up how updates arrive (see BOT_MODE) and the menu button that opens the Mini App."""
     s = get_settings()
     bot = get_bot()
-    await bot.set_webhook(
-        f'{s.public_origin}/api/telegram/webhook',
-        secret_token=s.webhook_token,
-        allowed_updates=['message', 'pre_checkout_query'],
-        drop_pending_updates=False,
-    )
+    if s.bot_mode == 'webhook':
+        await bot.set_webhook(f'{s.public_origin}/api/telegram/webhook', secret_token=s.webhook_token, allowed_updates=UPDATES, drop_pending_updates=False)
+        log.info('webhook set to %s/api/telegram/webhook', s.public_origin)
+    else:
+        # getUpdates does not work while a webhook is set; pending updates (payments!) are kept
+        await bot.delete_webhook(drop_pending_updates=False)
     await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text='UserHunt', web_app=WebAppInfo(url=s.mini_app_origin_url)))
-    log.info('webhook set to %s/api/telegram/webhook', s.public_origin)
+
+
+async def run_polling():
+    """BOT_MODE=polling: the bot fetches its updates from Telegram itself, like a long-running bot
+    process. aiogram retries with backoff on network errors, so a hiccup never loses a payment."""
+    log.info('bot: polling for updates')
+    await dp.start_polling(get_bot(), allowed_updates=UPDATES, handle_signals=False, close_bot_session=False, polling_timeout=25)
 
 
 async def reconcile_loop():
@@ -47,7 +56,7 @@ async def reconcile_loop():
     from app.services import payments
 
     while True:
-        await asyncio.sleep(int(os.getenv('RECONCILE_EVERY', '180')))
+        await asyncio.sleep(int(os.getenv('RECONCILE_EVERY', '60')))
         try:
             r = await get_redis()
             if not await r.set('stars:reconcile_lock', '1', nx=True, ex=120):
@@ -67,15 +76,19 @@ async def lifespan(_: FastAPI):
     s = get_settings()
     os.makedirs(s.media_dir, exist_ok=True)
     await resolve_bot_username()
+    tasks: list[asyncio.Task] = []
     if os.getenv('SET_WEBHOOK_ON_START', '1') == '1':
         try:
             await configure_bot()
         except Exception:  # noqa: BLE001 — API must still start; webhook can be set with the CLI
-            log.exception('failed to configure bot webhook')
-    task = asyncio.create_task(reconcile_loop()) if os.getenv('RECONCILE_PAYMENTS', '1') == '1' else None
+            log.exception('failed to configure the bot')
+        if s.bot_mode == 'polling':
+            tasks.append(asyncio.create_task(run_polling()))
+    if os.getenv('RECONCILE_PAYMENTS', '1') == '1':
+        tasks.append(asyncio.create_task(reconcile_loop()))
     yield
-    if task:
-        task.cancel()
+    for t in tasks:
+        t.cancel()
     await close_bot()
     await close_redis()
     await dbs.dispose()

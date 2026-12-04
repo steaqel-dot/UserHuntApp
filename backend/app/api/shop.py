@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Literal
 
@@ -13,8 +14,10 @@ from app.auth.deps import active_user
 from app.db.models import LedgerReason, Order, OrderStatus, Product, User
 from app.db.session import get_db
 from app.errors import AppError
+from app.redis import get_redis
 from app.services import billing, payments, settings_store
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -103,4 +106,26 @@ async def get_order(order_id: str, u: User = Depends(active_user), db: AsyncSess
     o = await db.get(Order, oid)
     if o is None or o.user_id != u.id:
         raise AppError('NOT_FOUND', 'Order not found', status=404)
+    return order_dict(o)
+
+
+@router.post('/orders/{order_id}/sync')
+async def sync_order(order_id: str, u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    """Called by the app right after Telegram reports the invoice as paid: if the payment
+    confirmation has not been processed yet, look it up in the bot's Star transactions now."""
+    try:
+        oid = uuid.UUID(order_id)
+    except ValueError as e:
+        raise AppError('NOT_FOUND', 'Order not found', status=404) from e
+    o = await db.get(Order, oid)
+    if o is None or o.user_id != u.id:
+        raise AppError('NOT_FOUND', 'Order not found', status=404)
+    if o.status == OrderStatus.created:
+        r = await get_redis()
+        if await r.set('stars:sync_lock', '1', nx=True, ex=4):
+            try:
+                await payments.reconcile(r)
+            except Exception:  # noqa: BLE001 — the periodic reconcile will retry
+                log.exception('order sync failed')
+        await db.refresh(o)
     return order_dict(o)

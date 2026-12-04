@@ -1,7 +1,7 @@
 import hashlib
 import os
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     bot_username: str = ''  # empty = resolved from the token via getMe at startup
     mini_app_short_name: str = ''  # t.me/<bot>/<short_name>; empty = main Mini App (t.me/<bot>?startapp=)
     webhook_secret: str = Field(..., min_length=16, description='Secret for X-Telegram-Bot-Api-Secret-Token')
+    # How the bot receives updates (payments, /start, support replies): 'polling' asks Telegram itself
+    # from the always-on web service and needs no public URL; 'webhook' lets Telegram call /api/telegram/webhook.
+    bot_mode: Literal['polling', 'webhook'] = 'polling'
     # HTTPS origin where the Mini App is served. On Render it defaults to RENDER_EXTERNAL_URL.
     public_url: str = ''
     admin_ids: Annotated[list[int], NoDecode] = []

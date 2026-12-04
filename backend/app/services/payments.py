@@ -185,8 +185,11 @@ async def reconcile(redis) -> dict:
 
 
 async def webhook_health() -> dict:
+    from app.config import get_settings
+
     info = await get_bot().get_webhook_info()
     return {
+        'mode': get_settings().bot_mode,
         'url': info.url,
         'pending_update_count': info.pending_update_count,
         'last_error_date': info.last_error_date,

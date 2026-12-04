@@ -760,3 +760,52 @@ async def test_reconcile_credits_lost_payments(http, fake_bot):
     h = (await http.get('/api/admin/payments/health', headers=auth(admin))).json()
     assert h['webhook']['last_error_message'] == 'Connection timed out' and h['last_reconcile']['credited'] == 1
     fake_bot.star_txs = []
+
+
+async def test_order_sync_credits_right_after_payment(http, fake_bot):
+    """The app asks the server to sync an order the moment Telegram says «paid»: it is credited from
+    the Star transactions even if the payment update itself never came."""
+    from types import SimpleNamespace
+
+    uid = 5301
+    start = (await me(http, uid))['balance']
+    o = (await http.post('/api/orders', json={'kind': 'requests', 'quantity': 15}, headers={**auth(uid), **key()})).json()
+    r = await http.post(f'/api/orders/{o["order_id"]}/sync', headers=auth(uid))
+    assert r.status_code == 200 and r.json()['status'] == 'created'  # not paid in Telegram yet
+
+    fake_bot.star_txs = [
+        SimpleNamespace(id='tx-sync', amount=15, source=SimpleNamespace(type='user', transaction_type='invoice_payment', user=SimpleNamespace(id=uid), invoice_payload=o['order_id']))
+    ]
+    await (await _redis()).delete('stars:sync_lock')
+    r = await http.post(f'/api/orders/{o["order_id"]}/sync', headers=auth(uid))
+    assert r.json()['status'] == 'paid' and (await me(http, uid))['balance'] == start + 15
+    assert (await http.post(f'/api/orders/{o["order_id"]}/sync', headers=auth(5302))).status_code == 404  # not yours
+    fake_bot.star_txs = []
+
+
+async def test_polling_mode_removes_webhook(fake_bot, monkeypatch):
+    """BOT_MODE=polling (the default) drops the webhook so getUpdates works; nothing is set."""
+    import app.main as m
+    from app.config import get_settings
+
+    calls: list[str] = []
+
+    async def delete_webhook(**kw):
+        calls.append(f'delete:{kw.get("drop_pending_updates")}')
+
+    async def set_webhook(*a, **kw):
+        calls.append('set')
+
+    async def set_chat_menu_button(**kw):
+        calls.append('menu')
+
+    monkeypatch.setattr(fake_bot, 'delete_webhook', delete_webhook, raising=False)
+    monkeypatch.setattr(fake_bot, 'set_webhook', set_webhook, raising=False)
+    monkeypatch.setattr(fake_bot, 'set_chat_menu_button', set_chat_menu_button, raising=False)
+    assert get_settings().bot_mode == 'polling'
+    await m.configure_bot()
+    assert calls == ['delete:False', 'menu']  # pending payments are kept
+    monkeypatch.setattr(get_settings(), 'bot_mode', 'webhook')
+    calls.clear()
+    await m.configure_bot()
+    assert calls == ['set', 'menu']

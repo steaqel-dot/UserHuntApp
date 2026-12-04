@@ -360,7 +360,7 @@ export function useAdminSupportAnswer(userId: number) {
 }
 
 export interface PayHealth {
-  webhook: { url?: string; pending_update_count?: number; last_error_date?: string | null; last_error_message?: string | null; error?: string };
+  webhook: { mode?: 'polling' | 'webhook'; url?: string; pending_update_count?: number; last_error_date?: string | null; last_error_message?: string | null; error?: string };
   last_reconcile: { transactions_seen: number; credited: number; at: number } | null;
 }
 

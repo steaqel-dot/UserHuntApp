@@ -370,6 +370,8 @@ export const ru = {
   'admin.reconcile': 'Сверить с Telegram',
   'admin.reconcileDone': 'Проверено {seen}, зачислено {n}',
   'admin.reconcileLast': 'Автосверка: {ago}, зачислено {n}',
+  'admin.pollingOk': 'Бот сам забирает платежи у Telegram (polling)',
+  'admin.pollingBlocked': 'Установлен webhook — перезапустите сервер, он его снимет',
   'admin.payments': 'Платежи',
   'admin.prices': 'Цены',
   'admin.searches': 'Поиски',
