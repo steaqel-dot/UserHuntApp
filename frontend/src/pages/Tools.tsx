@@ -119,7 +119,7 @@ export default function Tools() {
   const freeMon = monitors.data?.items.find((m) => m.last_status === 'free');
   const used = monitors.data?.slots_used ?? me.monitors_used;
   const total = monitors.data?.slots_total ?? me.monitor_slots;
-  const packs = (shop.data?.products ?? []).slice(-3).map((p) => `+${num(p.quantity, lang)} ⭐`);
+  const payWays = shop.data?.crypto ? ['⭐ Stars', '💎 GRAM', '$ USDT'] : [];
   const favNames = (fav.data?.items ?? []).slice(0, 3).map((c, i) => `@${c.username}${i === 0 ? ' ♥' : ''}`);
   const favCount = fav.data?.items.length ?? me.favorites_count;
 
@@ -196,7 +196,7 @@ export default function Tools() {
           'tc-bal',
           'tools.kBalance',
           <b className="tc-t big">{num(balance, lang)} ⭐</b>,
-          packs.length ? <Fan items={packs} tone="gold" /> : null,
+          payWays.length ? <Fan items={payWays} tone="gold" /> : null,
         )}
         {card(
           '/favorites',

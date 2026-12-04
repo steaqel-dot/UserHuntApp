@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import idem_key, job_dict, now, page, page_params
 from app.api.monitors import monitor_dict
-from app.api.shop import order_dict, product_dict
+from app.api.shop import order_dict
 from app.auth.deps import admin_user
 from app.db.models import (
     Check,
@@ -22,7 +22,6 @@ from app.db.models import (
     MTProtoSession,
     Order,
     OrderStatus,
-    Product,
     SearchJob,
     SessionStatus,
     SupportMessage,
@@ -215,19 +214,12 @@ async def refund(order_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     return {**order_dict(o), 'user_id': o.user_id, 'user_name': name, 'telegram_payment_charge_id': o.telegram_payment_charge_id}
 
 
-class ProductIn(BaseModel):
-    id: int = 0
-    quantity: int = Field(ge=1, le=100000)
-    price_stars: int = Field(ge=1, le=100000)
-
-
 class TierIn(BaseModel):
     depth: int = Field(ge=10, le=10000)
     price: int = Field(ge=0, le=100000)
 
 
 class PricesIn(BaseModel):
-    products: list[ProductIn] = Field(max_length=12)
     slot_prices: list[int] = Field(min_length=1, max_length=20)
     free_requests: int = Field(ge=0, le=1000)
     referral_join_bonus: int = Field(ge=0, le=1000)
@@ -239,9 +231,7 @@ class PricesIn(BaseModel):
 
 async def _prices(db: AsyncSession) -> dict:
     conf = await settings_store.get_all(db)
-    prods = (await db.execute(select(Product).where(Product.active.is_(True)).order_by(Product.sort, Product.quantity))).scalars().all()
     return {
-        'products': [product_dict(p) for p in prods],
         'slot_prices': conf['slot_prices'],
         'free_requests': conf['free_requests'],
         'referral_join_bonus': conf['referral_join_bonus'],
@@ -261,27 +251,10 @@ async def get_prices(db: AsyncSession = Depends(get_db)):
 async def put_prices(body: PricesIn, db: AsyncSession = Depends(get_db)):
     if any(p < 1 for p in body.slot_prices):
         raise AppError('VALIDATION', 'Slot prices must be ≥ 1', status=422)
-    existing = {p.id: p for p in (await db.execute(select(Product))).scalars()}
-    keep: set[int] = set()
-    for i, p in enumerate(sorted(body.products, key=lambda x: x.quantity)):
-        row = existing.get(p.id)
-        # an existing product whose price/quantity changes is kept as history and replaced by a new row,
-        # so already-created invoices keep their original terms
-        if row is not None and row.active and row.quantity == p.quantity and row.price_stars == p.price_stars:
-            row.sort = i
-            keep.add(row.id)
-        else:
-            new = Product(quantity=p.quantity, price_stars=p.price_stars, active=True, sort=i)
-            db.add(new)
-            await db.flush()
-            keep.add(new.id)
-    for pid, row in existing.items():
-        if pid not in keep:
-            row.active = False
     tiers = sorted(body.search_tiers, key=lambda t: t.depth)
     if len({t.depth for t in tiers}) != len(tiers):
         raise AppError('VALIDATION', 'Search depths must be different', status=422)
-    values = body.model_dump(exclude={'products', 'search_tiers'})
+    values = body.model_dump(exclude={'search_tiers'})
     values.update(search_depths=[t.depth for t in tiers], search_prices=[t.price for t in tiers])
     await settings_store.put(db, values)
     await db.commit()

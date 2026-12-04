@@ -451,9 +451,6 @@ export const en: Dict = {
   'admin.checkPrice': 'Manual check price, ⭐',
   'admin.searchTiers': 'Search: depth → price ⭐',
   'admin.addTier': 'Add depth',
-  'admin.packages': 'Top-ups: credited ⭐ / price ⭐',
-  'admin.qty': 'Credit ⭐',
   'admin.price': 'Price ⭐',
-  'admin.addPackage': 'Add package',
   'admin.saved': 'Saved',
 };
