@@ -11,7 +11,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.instance import get_bot
-from app.db.models import LedgerReason, Monitor, Order, OrderKind, OrderStatus, Product, User
+from app.db.models import LedgerReason, Monitor, Order, OrderKind, OrderStatus, User
 from app.db.session import sessionmaker
 from app.errors import AppError
 from app.services import billing, notifier, settings_store
@@ -30,24 +30,17 @@ CUSTOM_MIN = 10  # top-up for any amount: 1 star = 1 request, no bonus
 CUSTOM_MAX = 10_000
 
 
-async def create_order(db: AsyncSession, user: User, kind: str, product_id: int | None, key: str, quantity: int | None = None) -> Order:
+async def create_order(db: AsyncSession, user: User, kind: str, key: str, quantity: int | None = None) -> Order:
     okey = f'{user.id}:{key}'
     existing = (await db.execute(select(Order).where(Order.idempotency_key == okey))).scalar_one_or_none()
     if existing is not None:
         return existing
 
-    if kind == 'requests' and not product_id and quantity is not None:
-        if not CUSTOM_MIN <= quantity <= CUSTOM_MAX:
+    if kind == 'requests':  # a top-up for any amount, 1 star = 1 star of balance
+        if quantity is None or not CUSTOM_MIN <= quantity <= CUSTOM_MAX:
             raise AppError('VALIDATION', 'Amount out of range', status=422)
-        product = None
         price = quantity
-    elif kind == 'requests':
-        product = await db.get(Product, product_id) if product_id else None
-        if product is None or not product.active:
-            raise AppError('NOT_FOUND', 'Product not found', status=404)
-        quantity, price = product.quantity, product.price_stars
     elif kind == 'slot':
-        product = None
         quantity, price = 1, settings_store.slot_price(await settings_store.get_all(db), user.slots_purchased)
     else:
         raise AppError('VALIDATION', 'Unknown order kind', status=422)
@@ -56,7 +49,6 @@ async def create_order(db: AsyncSession, user: User, kind: str, product_id: int 
         id=uuid.uuid4(),
         user_id=user.id,
         kind=OrderKind(kind),
-        product_id=product.id if product else None,
         quantity=quantity,
         price_stars=price,
         idempotency_key=okey,

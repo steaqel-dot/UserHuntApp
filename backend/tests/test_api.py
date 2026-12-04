@@ -208,14 +208,14 @@ async def test_payments_and_slots(http, fake_bot):
     uid = 5002
     await http.get('/api/me', headers=auth(uid, start_param=f'ref_{ref["referral_code"]}'))
     shop = (await http.get('/api/shop', headers=auth(uid))).json()
-    assert [(p['quantity'], p['price_stars']) for p in shop['products']] == [(50, 50), (100, 100), (260, 250), (530, 500), (1100, 1000)]
+    assert 'products' not in shop  # bonus packs are gone: any amount, 1 ⭐ = 1 ⭐
     assert shop['next_slot_price'] == 50 and shop['free_requests'] == 30 and shop['check_price'] == 3
     assert [t['depth'] for t in shop['search_tiers']] == [100, 250, 500, 1000]
 
     o = (
         await http.post(
             '/api/orders',
-            json={'kind': 'requests', 'product_id': shop['products'][0]['id']},
+            json={'kind': 'requests', 'quantity': 50},
             headers={**auth(uid), **key()},
         )
     ).json()
@@ -277,7 +277,9 @@ async def test_custom_amount_top_up(http, fake_bot):
         r = await http.post('/api/orders', json={'kind': 'requests', 'quantity': bad}, headers={**auth(uid), **key()})
         assert r.status_code == 422, bad
     r = await http.post('/api/orders', json={'kind': 'requests'}, headers={**auth(uid), **key()})
-    assert r.status_code == 404  # neither a product nor an amount
+    assert r.status_code == 422  # the amount is required
+    r = await http.post('/api/orders', json={'kind': 'requests', 'product_id': 1}, headers={**auth(uid), **key()})
+    assert r.status_code == 422  # packs are no longer sold
 
 
 async def test_monitoring_notifies_on_change(http, checker_env, fake_bot):
@@ -369,11 +371,11 @@ async def test_admin(http):
 
     p = (await http.get('/api/admin/prices', headers=auth(ADMIN))).json()
     p['slot_prices'] = [60, 80, 120]
-    p['products'] = p['products'][:2] + [{'id': 0, 'quantity': 600, 'price_stars': 500}]
+    assert 'products' not in p
     p['check_price'] = 4
     p['search_tiers'] = [{'depth': 300, 'price': 80}, {'depth': 150, 'price': 40}]
     p2 = (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).json()
-    assert p2['slot_prices'] == [60, 80, 120] and [x['quantity'] for x in p2['products']] == [50, 100, 600]
+    assert p2['slot_prices'] == [60, 80, 120]
     assert p2['check_price'] == 4 and p2['search_tiers'] == [{'depth': 150, 'price': 40}, {'depth': 300, 'price': 80}]
     p['search_tiers'] = [{'depth': 150, 'price': 40}, {'depth': 150, 'price': 50}]
     assert (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).status_code == 422

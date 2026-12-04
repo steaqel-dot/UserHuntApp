@@ -449,10 +449,7 @@ export const ru = {
   'admin.checkPrice': 'Цена ручной проверки, ⭐',
   'admin.searchTiers': 'Поиск: глубина → цена ⭐',
   'admin.addTier': 'Добавить глубину',
-  'admin.packages': 'Пополнения: начисляется ⭐ / цена ⭐',
-  'admin.qty': 'Начислить ⭐',
   'admin.price': 'Цена ⭐',
-  'admin.addPackage': 'Добавить пакет',
   'admin.saved': 'Сохранено',
 };
 

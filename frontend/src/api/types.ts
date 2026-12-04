@@ -123,15 +123,7 @@ export interface MonitorList {
   can_notify: boolean;
 }
 
-export interface Product {
-  id: number;
-  kind: 'requests';
-  quantity: number;
-  price_stars: number;
-}
-
 export interface Shop {
-  products: Product[];
   next_slot_price: number;
   slots_total: number;
   free_requests: number;
@@ -243,7 +235,6 @@ export interface AdminMonitor extends Monitor {
 }
 
 export interface AdminPrices {
-  products: Product[];
   slot_prices: number[]; // index 0 = 2nd slot; last value repeats
   free_requests: number;
   referral_join_bonus: number;

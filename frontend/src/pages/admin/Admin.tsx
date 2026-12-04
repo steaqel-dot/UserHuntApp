@@ -529,46 +529,6 @@ function Prices() {
 
   return (
     <>
-      <div className="section-title">{t('admin.packages')}</div>
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div className="row-gap hint">
-          <span>{t('admin.qty')}</span>
-          <span>{t('admin.price')}</span>
-          <span style={{ flex: '0 0 40px' }} />
-        </div>
-        {p.products.map((pr, i) => (
-          <div className="row-gap" key={pr.id || `new${i}`}>
-            <input
-              className="input"
-              type="number"
-              min={1}
-              value={pr.quantity}
-              onChange={(e) => setP({ ...p, products: p.products.map((x, j) => (j === i ? { ...x, quantity: Number(e.target.value) } : x)) })}
-            />
-            <input
-              className="input"
-              type="number"
-              min={1}
-              value={pr.price_stars}
-              onChange={(e) => setP({ ...p, products: p.products.map((x, j) => (j === i ? { ...x, price_stars: Number(e.target.value) } : x)) })}
-            />
-            <button
-              className="btn ghost icon"
-              style={{ flex: '0 0 40px', height: 48 }}
-              onClick={() => setP({ ...p, products: p.products.filter((_, j) => j !== i) })}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setP({ ...p, products: [...p.products, { id: 0, kind: 'requests', quantity: 100, price_stars: 100 }] })}
-        >
-          + {t('admin.addPackage')}
-        </Button>
-      </div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="field">
           <label>{t('admin.slotPrices')}</label>

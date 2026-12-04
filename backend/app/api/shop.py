@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import idem_key, page, page_params
 from app.auth.deps import active_user
-from app.db.models import LedgerReason, Order, OrderStatus, Product, User
+from app.db.models import LedgerReason, Order, OrderStatus, User
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import get_redis
@@ -19,10 +19,6 @@ from app.services import billing, payments, settings_store, ton
 
 log = logging.getLogger(__name__)
 router = APIRouter()
-
-
-def product_dict(p: Product) -> dict:
-    return {'id': p.id, 'kind': 'requests', 'quantity': p.quantity, 'price_stars': p.price_stars}
 
 
 def order_dict(o: Order) -> dict:
@@ -42,9 +38,7 @@ def order_dict(o: Order) -> dict:
 @router.get('/shop')
 async def shop(u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
     conf = await settings_store.get_all(db)
-    products = (await db.execute(select(Product).where(Product.active.is_(True)).order_by(Product.sort, Product.quantity))).scalars().all()
     return {
-        'products': [product_dict(p) for p in products],
         'next_slot_price': settings_store.slot_price(conf, u.slots_purchased),
         'slots_total': u.monitor_slots,
         'free_requests': conf['free_requests'],
@@ -87,14 +81,13 @@ async def ton_wallet(address: str, u: User = Depends(active_user)):
 
 class CreateOrder(BaseModel):
     kind: Literal['requests']  # a balance top-up; everything else is paid from the balance
-    product_id: int | None = None
-    # a top-up for any amount, 1 star = 1 request (used when product_id is not given)
-    quantity: int | None = Field(default=None, ge=payments.CUSTOM_MIN, le=payments.CUSTOM_MAX)
+    # a top-up for any amount, 1 star = 1 star of balance
+    quantity: int = Field(ge=payments.CUSTOM_MIN, le=payments.CUSTOM_MAX)
 
 
 @router.post('/orders')
 async def create_order(body: CreateOrder, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
-    order = await payments.create_order(db, u, body.kind, body.product_id, key, quantity=body.quantity)
+    order = await payments.create_order(db, u, body.kind, key, quantity=body.quantity)
     return {'order_id': str(order.id), 'invoice_link': order.invoice_link}
 
 
