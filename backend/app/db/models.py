@@ -149,7 +149,7 @@ class Order(Base):
     price_stars: Mapped[int] = mapped_column(Integer)
     status: Mapped[OrderStatus] = mapped_column(_enum(OrderStatus, 'order_status'), default=OrderStatus.created)
     invoice_link: Mapped[str | None] = mapped_column(String(512))
-    telegram_payment_charge_id: Mapped[str | None] = mapped_column(String(128), unique=True)
+    telegram_payment_charge_id: Mapped[str | None] = mapped_column(Text, unique=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True)
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     paid_at: Mapped[datetime | None] = mapped_column(TS)
