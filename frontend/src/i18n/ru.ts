@@ -129,8 +129,6 @@ export const ru = {
   'search.mode.3': 'Максимум',
   'search.modeNames': '{n|имя|имени|имён}',
   'search.modeChecks': '{n} {n|проверка|проверки|проверок}',
-  'search.custom': 'Свой режим',
-  'search.customHint': 'настроить ›',
   'search.refundShort': 'вернём 90%, если не найдём',
   'search.goGen': 'Сгенерировать',
   'search.goAuto': 'Начать поиск',

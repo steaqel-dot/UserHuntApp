@@ -131,8 +131,6 @@ export const en: Dict = {
   'search.mode.3': 'Maximum',
   'search.modeNames': '{n|name|names}',
   'search.modeChecks': '{n} {n|check|checks}',
-  'search.custom': 'Custom mode',
-  'search.customHint': 'set up ›',
   'search.refundShort': '90% back if nothing is found',
   'search.goGen': 'Generate',
   'search.goAuto': 'Start search',

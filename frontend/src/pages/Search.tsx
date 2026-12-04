@@ -13,7 +13,6 @@ import { useQuickCheck } from '../lib/useQuickCheck';
 type Tab = 'auto' | 'manual' | 'generator';
 const BUBBLES = ['velum', 'nyxon', 'kairo', 'lumio', 'orbax'];
 const MODE_TARGETS = [3, 5, 10, 20];
-const CUSTOM_TARGET = 5; // «Свой режим» only changes the depth
 const MODE_ICON = ['⚡', '🎯', '🔥', '🚀'];
 const SUGGEST = ['cat', 'neo', 'pro', 'max', 'art'];
 
@@ -53,8 +52,7 @@ export default function Search() {
   const [f, setF] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [pattern, setPattern] = useState<GeneratorPattern>('pronounceable');
   const carRef = useRef<HTMLDivElement>(null);
-  const [depth, setDepth] = useState(0); // custom mode: 0 = cheapest tier until the shop settings load
-  const [mode, setMode] = useState<number | 'custom'>(1);
+  const [mode, setMode] = useState(1); // index into the ready-made modes; «Оптимально» by default
   const set = <K extends keyof SearchFilters>(k: K, v: SearchFilters[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const create = useCreateSearch();
@@ -68,9 +66,9 @@ export default function Search() {
   const tiers = shop.data?.search_tiers ?? [];
   // Ready-made modes: the first four depth tiers, each with its own "find N" target.
   const modes = tiers.slice(0, MODE_TARGETS.length).map((x, i) => ({ tier: x, target: MODE_TARGETS[i] }));
-  const active = mode === 'custom' ? null : modes[Math.min(mode, modes.length - 1)];
-  const tier = active ? active.tier : (tiers.find((x) => x.depth === depth) ?? tiers[0]);
-  const findN = active ? active.target : CUSTOM_TARGET;
+  const active = modes[Math.min(mode, modes.length - 1)];
+  const tier = active?.tier;
+  const findN = active?.target ?? MODE_TARGETS[1];
   const minLen = f.category === 'regular' ? 5 : 4;
   const lengthIssue = f.starts_with.length + f.ends_with.length > f.length_max;
   const startIssue = f.starts_with !== '' && !/^[a-z]/.test(f.starts_with);
@@ -381,27 +379,6 @@ export default function Search() {
               </button>
             ))}
           </div>
-          <button type="button" className={`mode-own ${mode === 'custom' ? 'on' : ''}`} onClick={() => (haptic.select(), setMode(mode === 'custom' ? 1 : 'custom'))}>
-            ⚙️ {t('search.custom')}
-            <i>{mode === 'custom' ? '✕' : t('search.customHint')}</i>
-          </button>
-          {mode === 'custom' && (
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <span className="label">{t('search.depth')}</span>
-              <div className="tiers">
-                {tiers.map((x) => (
-                  <button
-                    key={x.depth}
-                    className={`tier ${x.depth === tier?.depth ? 'on' : ''}`}
-                    onClick={() => (haptic.select(), setDepth(x.depth))}
-                  >
-                    <b>{t('search.depthNames', { n: x.depth })}</b>
-                    <span>{t('common.stars', { n: x.price })}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           <button
             type="button"
             className={`go-btn ${tab === 'generator' ? 'violet' : 'blue'}`}
