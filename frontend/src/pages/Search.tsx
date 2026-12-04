@@ -5,13 +5,16 @@ import { useCreateSearch, useShop } from '../api/hooks';
 import type { CharKind, GeneratorPattern, SearchFilters } from '../api/types';
 import { IHistory } from '../components/Icons';
 import { UsernameCheckForm } from '../components/UsernameInput';
-import { Button, Seg, Stepper, Switch, useErrorText, useToast } from '../components/ui';
+import { Seg, Stepper, Switch, useErrorText, useToast } from '../components/ui';
 import { useT, type TKey } from '../i18n';
 import { haptic } from '../lib/telegram';
 import { useQuickCheck } from '../lib/useQuickCheck';
 
 type Tab = 'auto' | 'manual' | 'generator';
 const BUBBLES = ['velum', 'nyxon', 'kairo', 'lumio', 'orbax'];
+const MODE_TARGETS = [3, 5, 10, 20];
+const MODE_ICON = ['⚡', '🎯', '🔥', '🚀'];
+const SUGGEST = ['cat', 'neo', 'pro', 'max', 'art'];
 
 const DEFAULT_FILTERS: SearchFilters = {
   length_min: 5,
@@ -50,7 +53,8 @@ export default function Search() {
   const [pattern, setPattern] = useState<GeneratorPattern>('pronounceable');
   const carRef = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState(5);
-  const [depth, setDepth] = useState(0); // 0 = cheapest tier until the shop settings load
+  const [depth, setDepth] = useState(0); // custom mode: 0 = cheapest tier until the shop settings load
+  const [mode, setMode] = useState<number | 'custom'>(1);
   const set = <K extends keyof SearchFilters>(k: K, v: SearchFilters[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const create = useCreateSearch();
@@ -62,7 +66,11 @@ export default function Search() {
   const keyRef = useRef(newIdempotencyKey());
 
   const tiers = shop.data?.search_tiers ?? [];
-  const tier = tiers.find((x) => x.depth === depth) ?? tiers[0];
+  // Ready-made modes: the first four depth tiers, each with its own "find N" target.
+  const modes = tiers.slice(0, MODE_TARGETS.length).map((x, i) => ({ tier: x, target: MODE_TARGETS[i] }));
+  const active = mode === 'custom' ? null : modes[Math.min(mode, modes.length - 1)];
+  const tier = active ? active.tier : (tiers.find((x) => x.depth === depth) ?? tiers[0]);
+  const findN = active ? active.target : target;
   const minLen = f.category === 'regular' ? 5 : 4;
   const lengthIssue = f.starts_with.length + f.ends_with.length > f.length_max;
   const startIssue = f.starts_with !== '' && !/^[a-z]/.test(f.starts_with);
@@ -76,7 +84,7 @@ export default function Search() {
           mode: tab === 'generator' ? 'generator' : 'auto',
           filters: f,
           pattern: tab === 'generator' ? pattern : undefined,
-          target,
+          target: findN,
           depth: tier?.depth,
         },
       });
@@ -97,15 +105,41 @@ export default function Search() {
     }
   }
 
+  const lenBox = (k: 'length_min' | 'length_max', label: string, min: number, max: number) => {
+    const v = f[k];
+    const step = (d: number) => {
+      const n = v + d;
+      if (n < min || n > max) return haptic.error();
+      haptic.select();
+      set(k, n);
+    };
+    return (
+      <div className="len-box">
+        <div>
+          <span className="k">{label}</span>
+          <span className="n">{v}</span>
+        </div>
+        <div className="bt">
+          <button type="button" onClick={() => step(1)} disabled={v >= max} aria-label="+">
+            +
+          </button>
+          <button type="button" onClick={() => step(-1)} disabled={v <= min} aria-label="−">
+            −
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const lengthBlock = (
     <div className="field">
-      <div className="range-row">
-        <span className="label">{t('search.length')}</span>
-        <div className="range-pair">
-          <Stepper value={f.length_min} min={minLen} max={f.length_max} onChange={(v) => set('length_min', v)} />
-          <span className="muted">—</span>
-          <Stepper value={f.length_max} min={f.length_min} max={32} onChange={(v) => set('length_max', v)} />
-        </div>
+      <span className="label gen-lb">
+        {t('search.length')}
+        <b className="len-sum">{t('search.lenRange', { a: f.length_min, b: f.length_max })}</b>
+      </span>
+      <div className="len-pair">
+        {lenBox('length_min', t('search.from'), minLen, f.length_max)}
+        {lenBox('length_max', t('search.to'), f.length_min, 32)}
       </div>
     </div>
   );
@@ -233,7 +267,6 @@ export default function Search() {
           </div>
           {startIssue && <div className="hint error">{t('search.invalid.start')}</div>}
           {lengthIssue && <div className="hint error">{t('search.invalid.long')}</div>}
-          {targetBlock}
         </div>
       )}
 
@@ -297,22 +330,71 @@ export default function Search() {
           {lengthBlock}
           <div className="field">
             <label>{t('search.contains')}</label>
-            <input
-              className="input"
-              value={f.contains}
-              onChange={(e) => set('contains', clean(e.target.value))}
-              placeholder="cat"
-              autoCapitalize="none"
-            />
+            <label className="ct-in">
+              <span className="at">@</span>
+              <input
+                value={f.contains}
+                onChange={(e) => set('contains', clean(e.target.value))}
+                placeholder="cat"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              {f.contains && (
+                <button type="button" className="x" onClick={() => set('contains', '')} aria-label={t('common.delete')}>
+                  ✕
+                </button>
+              )}
+            </label>
+            <div className="ct-sug">
+              {SUGGEST.map((w) => (
+                <button
+                  type="button"
+                  key={w}
+                  className={f.contains === w ? 'on' : ''}
+                  onClick={() => (haptic.select(), set('contains', f.contains === w ? '' : w))}
+                >
+                  {w}
+                </button>
+              ))}
+            </div>
           </div>
-          {targetBlock}
         </div>
       )}
 
-      {tab !== 'manual' && (
+      {tab !== 'manual' && modes.length > 0 && (
         <>
-          {tiers.length > 0 && (
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <span className="label gen-lb mode-lb">{t('search.mode')}</span>
+          <div className="mode-grid">
+            {modes.map((m, i) => (
+              <button
+                type="button"
+                key={m.tier.depth}
+                className={`mode t${i + 1} ${mode === i ? 'on' : ''}`}
+                aria-pressed={mode === i}
+                onClick={() => (haptic.select(), setMode(i))}
+              >
+                {mode === i && <span className="ck" aria-hidden>✓</span>}
+                <span className="p">{t('common.stars', { n: m.tier.price })}</span>
+                <span className="wm" aria-hidden>
+                  {MODE_ICON[i]}
+                </span>
+                <span className="n">
+                  {m.target}
+                  <small>{t('search.modeNames', { n: m.target })}</small>
+                </span>
+                <b>{t(`search.mode.${i}` as TKey)}</b>
+                <span className="d">{t('search.modeChecks', { n: m.tier.depth })}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className={`mode-own ${mode === 'custom' ? 'on' : ''}`} onClick={() => (haptic.select(), setMode(mode === 'custom' ? 1 : 'custom'))}>
+            ⚙️ {t('search.custom')}
+            <i>{mode === 'custom' ? '✕' : t('search.customHint')}</i>
+          </button>
+          {mode === 'custom' && (
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {targetBlock}
               <span className="label">{t('search.depth')}</span>
               <div className="tiers">
                 {tiers.map((x) => (
@@ -326,12 +408,20 @@ export default function Search() {
                   </button>
                 ))}
               </div>
-              <p className="hint">{t('search.costNote', { max: tier?.depth ?? 0 })}</p>
             </div>
           )}
-          <Button block loading={create.isPending} disabled={lengthIssue || startIssue || !tier} onClick={start}>
-            {t(tab === 'generator' ? 'search.startGen' : 'search.start', { p: tier?.price ?? '…' })}
-          </Button>
+          <button
+            type="button"
+            className={`go-btn ${tab === 'generator' ? 'violet' : 'blue'}`}
+            disabled={lengthIssue || startIssue || !tier || create.isPending}
+            onClick={start}
+          >
+            <span>
+              {t(tab === 'generator' ? 'search.goGen' : 'search.goAuto')}
+              <small>{t('search.refundShort')}</small>
+            </span>
+            <em>{create.isPending ? <span className="spinner" /> : t('common.stars', { n: tier?.price ?? '…' })}</em>
+          </button>
         </>
       )}
     </div>
