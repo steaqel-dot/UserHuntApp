@@ -22,6 +22,10 @@ import type {
   Shop,
   UsernameCard,
   AdminGrantResult,
+  SupportChat,
+  SupportMsg,
+  SupportPeer,
+  SupportThread,
 } from './types';
 
 export const qk = {
@@ -321,3 +325,36 @@ export const useAdminSessions = () =>
     queryFn: () => api<AdminSession[]>('/admin/sessions'),
     refetchInterval: 15_000,
   });
+
+// ---------- support chat
+export const useSupport = () =>
+  useQuery({ queryKey: ['support'], queryFn: () => api<SupportChat>('/support'), refetchInterval: 6000 });
+
+export function useSendSupport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => api<SupportMsg>('/support', { method: 'POST', body: { text } }),
+    onSuccess: (m) => {
+      qc.setQueryData<SupportChat>(['support'], (c) => (c ? { ...c, items: [...c.items.filter((x) => x.id !== m.id), m] } : c));
+      qc.invalidateQueries({ queryKey: ['support'] });
+    },
+  });
+}
+
+export const useAdminSupport = () =>
+  useQuery({ queryKey: ['admin', 'support'], queryFn: () => api<Page<SupportThread>>('/admin/support?limit=100'), refetchInterval: 10_000 });
+
+export const useAdminSupportThread = (userId: number) =>
+  useQuery({
+    queryKey: ['admin', 'support', userId],
+    queryFn: () => api<SupportChat & { user: SupportPeer }>(`/admin/support/${userId}`),
+    refetchInterval: 6000,
+  });
+
+export function useAdminSupportAnswer(userId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => api<SupportMsg>(`/admin/support/${userId}`, { method: 'POST', body: { text } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'support'] }),
+  });
+}

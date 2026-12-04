@@ -219,6 +219,22 @@ class SearchResult(Base):
     check_id: Mapped[int] = mapped_column(BigInteger, ForeignKey('checks.id', ondelete='CASCADE'))
 
 
+class SupportMessage(Base):
+    """One support chat per user: the user's questions and the admins' answers."""
+
+    __tablename__ = 'support_messages'
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey('users.id', ondelete='CASCADE'))
+    from_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    admin_id: Mapped[int | None] = mapped_column(BigInteger)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(TS)  # read by the other side
+
+    __table_args__ = (Index('ix_support_user_id', 'user_id', 'id'),)
+
+
 class Favorite(Base):
     __tablename__ = 'favorites'
 

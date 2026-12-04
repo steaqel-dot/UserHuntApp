@@ -27,7 +27,7 @@ export function TabBar() {
   // the tools' own screens (search, monitoring, favorites) keep the «Инструменты» tab lit
   const TOOL_PAGES = ['/tools', '/search', '/monitor', '/favorites'];
   // the shop and account screens open from the profile (balance → «Пополнить»)
-  const PROFILE_PAGES = ['/profile', '/shop', '/history', '/purchases', '/referrals', '/admin'];
+  const PROFILE_PAGES = ['/profile', '/shop', '/history', '/purchases', '/referrals', '/support', '/admin'];
   const i = tabs.findIndex(({ to }) =>
     to === '/'
       ? pathname === '/'

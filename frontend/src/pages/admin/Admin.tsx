@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, newIdempotencyKey } from '../../api/client';
 import {
   useAdminGrant,
@@ -10,6 +11,9 @@ import {
   useAdminSearches,
   useAdminSessions,
   useAdminStats,
+  useAdminSupport,
+  useAdminSupportAnswer,
+  useAdminSupportThread,
   useAdminUserAction,
   useAdminUsers,
   useRemoveSession,
@@ -17,17 +21,19 @@ import {
   useSessionLogin,
 } from '../../api/hooks';
 import type { AdminGrantResult, AdminPrices, AdminUser } from '../../api/types';
-import { IPlus, ITrash, IX } from '../../components/Icons';
+import { IChevron, IPlus, ITrash, IX } from '../../components/Icons';
+import { Chat } from '../../components/Chat';
 import { StatusBadge } from '../../components/username';
 import { Button, ErrorState, Loading, Notice, Seg, Sheet, Switch, useErrorText, useToast } from '../../components/ui';
 import { useT, type TKey } from '../../i18n';
 import { dateTime, num, relTime } from '../../lib/format';
 import { confirmDialog, haptic } from '../../lib/telegram';
 
-const sections = ['stats', 'grant', 'users', 'payments', 'prices', 'searches', 'monitors', 'sessions'] as const;
+const sections = ['stats', 'support', 'grant', 'users', 'payments', 'prices', 'searches', 'monitors', 'sessions'] as const;
 
 export default function Admin() {
   const { t } = useT();
+  const unread = useAdminStats().data?.support_unread ?? 0;
   return (
     <div className="page">
       <h1 className="page-title">{t('admin.title')}</h1>
@@ -40,12 +46,15 @@ export default function Admin() {
             style={{ display: 'inline-flex', alignItems: 'center' }}
           >
             {t(`admin.${s}` as TKey)}
+            {s === 'support' && unread > 0 && <span className="chip-badge">{unread}</span>}
           </NavLink>
         ))}
       </div>
       <Routes>
         <Route index element={<Navigate to="stats" replace />} />
         <Route path="stats" element={<Stats />} />
+        <Route path="support" element={<SupportList />} />
+        <Route path="support/:uid" element={<SupportThreadView />} />
         <Route path="grant" element={<Grant />} />
         <Route path="users" element={<Users />} />
         <Route path="payments" element={<Payments />} />
@@ -55,6 +64,77 @@ export default function Admin() {
         <Route path="sessions" element={<Sessions />} />
       </Routes>
     </div>
+  );
+}
+
+function SupportList() {
+  const { t, lang } = useT();
+  const nav = useNavigate();
+  const q = useAdminSupport();
+  if (q.isPending) return <Loading rows={4} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (!q.data.items.length) return <Notice>{t('admin.supportEmpty')}</Notice>;
+  return (
+    <div className="list">
+      {q.data.items.map((th) => (
+        <button key={th.user.id} className="row" onClick={() => nav(`/admin/support/${th.user.id}`)}>
+          <div className="row-icon">{(th.user.first_name || '?').slice(0, 1).toUpperCase()}</div>
+          <div className="grow">
+            <div className="title">
+              {th.user.first_name || th.user.id}
+              {th.user.username ? <span className="muted"> @{th.user.username}</span> : null}
+            </div>
+            <div className="sub" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {th.last.from_admin ? t('admin.supportYou') : ''}
+              {th.last.text} · {relTime(th.last.created_at, lang)}
+            </div>
+          </div>
+          {th.unread > 0 && <span className="chip-badge">{th.unread}</span>}
+          <IChevron className="chev" size={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SupportThreadView() {
+  const { uid } = useParams();
+  const id = Number(uid);
+  const q = useAdminSupportThread(id);
+  const answer = useAdminSupportAnswer(id);
+  const toast = useToast();
+  const errText = useErrorText();
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (q.isSuccess) qc.invalidateQueries({ queryKey: ['admin', 'stats'] }); // the thread is read now
+  }, [q.isSuccess, qc]);
+  if (q.isPending) return <Loading rows={3} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const u = q.data.user;
+  return (
+    <>
+      <div className="card sup-peer">
+        <b>{u.first_name || u.id}</b>
+        <span className="muted">
+          {u.username ? `@${u.username} · ` : ''}ID {u.id}
+        </span>
+      </div>
+      <Chat
+        adminView
+        items={q.data.items}
+        peerName={u.first_name || String(u.id)}
+        sending={answer.isPending}
+        onSend={(v) =>
+          answer
+            .mutateAsync(v)
+            .then(() => q.refetch())
+            .catch((e) => {
+              toast(errText(e), 'error');
+              throw e;
+            })
+        }
+      />
+    </>
   );
 }
 

@@ -649,3 +649,73 @@ async def test_empty_search_returns_90_percent(http, checker_env):
     st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
     assert st['status'] == 'done' and st['found'] == 0 and st['checked'] == 100
     assert (await me(http, uid))['balance'] == 27  # 90% of 30
+
+
+async def test_support_chat(http, fake_bot):
+    from app.services import support
+
+    uid, admin = 7101, 1000
+    await me(http, uid)
+    await me(http, admin)
+    sent = len(fake_bot.sent)
+
+    r = await http.post('/api/support', json={'text': 'Где мои звёзды? <b>'}, headers=auth(uid))
+    assert r.status_code == 200 and r.json()['from_admin'] is False
+    # the admin got it in the bot, escaped and tagged so a reply finds the user
+    note = [t for c, t in fake_bot.sent[sent:] if c == admin][-1]
+    assert '&lt;b&gt;' in note and f'#u{uid}' in note
+    assert support.tagged_user(note) == uid
+
+    assert (await http.post('/api/support', json={'text': '   '}, headers=auth(uid))).status_code == 422
+    assert (await http.get('/api/admin/support', headers=auth(uid))).status_code == 403
+
+    threads = (await http.get('/api/admin/support', headers=auth(admin))).json()['items']
+    th = next(x for x in threads if x['user']['id'] == uid)
+    assert th['unread'] == 1 and th['last']['text'].startswith('Где мои')
+    assert (await http.get('/api/admin/stats', headers=auth(admin))).json()['support_unread'] >= 1
+
+    r = await http.post(f'/api/admin/support/{uid}', json={'text': 'Уже начислили'}, headers=auth(admin))
+    assert r.status_code == 200 and r.json()['from_admin'] is True
+    assert fake_bot.sent[-1][0] == uid and 'Уже начислили' in fake_bot.sent[-1][1]
+    assert (await me(http, uid))['support_unread'] == 1
+
+    chat = (await http.get('/api/support', headers=auth(uid))).json()
+    assert [m['text'] for m in chat['items']] == ['Где мои звёзды? <b>', 'Уже начислили']
+    assert (await me(http, uid))['support_unread'] == 0
+    thread = (await http.get(f'/api/admin/support/{uid}', headers=auth(admin))).json()
+    assert thread['user']['id'] == uid and thread['items'][0]['read'] is True
+
+    # a user cannot flood the admins
+    codes = [(await http.post('/api/support', json={'text': f'спам {i}'}, headers=auth(uid))).status_code for i in range(6)]
+    assert 429 in codes
+
+
+async def test_support_reply_from_bot(fake_bot):
+    """An admin answers by replying to the bot's notification; strangers' replies are ignored."""
+    from types import SimpleNamespace
+
+    from app.bot.handlers import on_admin_reply
+    from app.db.models import SupportMessage, User
+
+    uid = 7102
+    async with sessionmaker()() as db:
+        db.add(User(id=uid, first_name='Bo', referral_code='sup7102', language='en'))
+        await db.commit()
+
+    replies: list[str] = []
+
+    def msg(from_id, text):
+        async def reply(t):
+            replies.append(t)
+
+        return SimpleNamespace(
+            from_user=SimpleNamespace(id=from_id), text=text, reply=reply, reply_to_message=SimpleNamespace(text=f'🆘 ... #u{uid}', caption=None)
+        )
+
+    await on_admin_reply(msg(555, 'not an admin'))
+    await on_admin_reply(msg(1000, 'Hello from support'))
+    assert replies == ['✅ Ответ отправлен']
+    assert fake_bot.sent[-1][0] == uid and 'Support replied' in fake_bot.sent[-1][1]
+    async with sessionmaker()() as db:
+        rows = (await db.execute(select(SupportMessage.text).where(SupportMessage.user_id == uid))).scalars().all()
+    assert rows == ['Hello from support']

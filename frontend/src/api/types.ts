@@ -16,6 +16,8 @@ export interface Me {
   favorites_count: number;
   /** Names found across all of the user's searches. */
   found_total: number;
+  /** Support answers the user has not seen yet. */
+  support_unread: number;
   referral_code: string;
   is_admin: boolean;
   is_blocked: boolean;
@@ -188,6 +190,7 @@ export interface AdminStats {
   searches_today: number;
   checks_today: number;
   monitors_active: number;
+  support_unread: number;
   checker: {
     sessions_active: number;
     sessions_cooldown: number;
@@ -254,4 +257,29 @@ export interface AdminSession {
   checks_today: number;
   last_used_at: string | null;
   last_error: string | null;
+}
+
+export interface SupportMsg {
+  id: number;
+  from_admin: boolean;
+  text: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface SupportChat {
+  items: SupportMsg[];
+  has_more: boolean;
+}
+
+export interface SupportPeer {
+  id: number;
+  first_name: string;
+  username: string | null;
+}
+
+export interface SupportThread {
+  user: SupportPeer;
+  last: SupportMsg;
+  unread: number;
 }
