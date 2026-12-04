@@ -25,8 +25,14 @@ const DEFAULT_FILTERS: SearchFilters = {
 };
 
 const PATTERNS: GeneratorPattern[] = ['pronounceable', 'word', 'repeat', 'word_number', 'short'];
-const PATTERN_ICON: Record<GeneratorPattern, string> = { pronounceable: '🗣', word: '📖', repeat: '🔁', word_number: '🔢', short: '⚡' };
-const PATTERN_EX: Record<GeneratorPattern, string> = { pronounceable: 'kavor', word: 'pixel', repeat: 'lolol', word_number: 'zenit7', short: 'qvexa' };
+// Pattern carousel: each pattern has its own colour, a big watermark glyph and a few example names (5+ chars).
+const PATTERN_LOOK: Record<GeneratorPattern, { tone: string; mark: string; ex: string[] }> = {
+  pronounceable: { tone: 'violet', mark: 'Aa', ex: ['kavor', 'melix', 'tobar'] },
+  word: { tone: 'blue', mark: 'W', ex: ['pixel', 'storm', 'ember'] },
+  repeat: { tone: 'pink', mark: '∞', ex: ['lolol', 'abbba', 'kekek'] },
+  word_number: { tone: 'teal', mark: '7', ex: ['zenit7', 'nova42', 'orbit9'] },
+  short: { tone: 'amber', mark: '⚡', ex: ['qvexa', 'zorbi', 'lumix'] },
+};
 const clean = (s: string) =>
   s
     .toLowerCase()
@@ -42,6 +48,7 @@ export default function Search() {
 
   const [f, setF] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [pattern, setPattern] = useState<GeneratorPattern>('pronounceable');
+  const carRef = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState(5);
   const [depth, setDepth] = useState(0); // 0 = cheapest tier until the shop settings load
   const set = <K extends keyof SearchFilters>(k: K, v: SearchFilters[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -103,25 +110,53 @@ export default function Search() {
     </div>
   );
 
+  // Two category cards; both can be on («Все»), but never neither.
+  const hasRegular = f.category !== 'collectible';
+  const hasFragment = f.category !== 'regular';
+  const setCategory = (v: SearchFilters['category']) =>
+    setF((p) => ({
+      ...p,
+      category: v,
+      length_min: v === 'regular' ? Math.max(5, p.length_min) : p.length_min,
+      length_max: Math.max(p.length_max, v === 'regular' ? 5 : 4),
+    }));
+  const toggleCategory = (which: 'regular' | 'fragment') => {
+    const r = which === 'regular' ? !hasRegular : hasRegular;
+    const fr = which === 'fragment' ? !hasFragment : hasFragment;
+    if (!r && !fr) return haptic.error();
+    haptic.select();
+    setCategory(r && fr ? 'all' : r ? 'regular' : 'collectible');
+  };
+
   const categoryBlock = (
     <div className="field">
-      <span className="label">{t('search.category')}</span>
-      <Seg
-        value={f.category}
-        onChange={(v) =>
-          setF((p) => ({
-            ...p,
-            category: v,
-            length_min: v === 'regular' ? Math.max(5, p.length_min) : p.length_min,
-            length_max: Math.max(p.length_max, v === 'regular' ? 5 : 4),
-          }))
-        }
-        options={[
-          { v: 'regular', l: t('search.category.regular') },
-          { v: 'collectible', l: t('search.category.collectible') },
-          { v: 'all', l: t('search.category.all') },
-        ]}
-      />
+      <span className="label gen-lb">
+        {t('search.category')}
+        <em>{t('search.catBoth')}</em>
+      </span>
+      <div className="cat-cards">
+        <button type="button" className={`cat-card reg ${hasRegular ? 'on' : ''}`} aria-pressed={hasRegular} onClick={() => toggleCategory('regular')}>
+          <span className="st">
+            <i />
+            {t('search.catFree')}
+          </span>
+          <span className="wm" aria-hidden>
+            @
+          </span>
+          {hasRegular && <span className="ck" aria-hidden>✓</span>}
+          <b>{t('search.category.regular')}</b>
+          <small>{t('search.catRegularSub')}</small>
+        </button>
+        <button type="button" className={`cat-card frag ${hasFragment ? 'on' : ''}`} aria-pressed={hasFragment} onClick={() => toggleCategory('fragment')}>
+          <span className="st">💎 {t('search.catAuction')}</span>
+          <span className="wm" aria-hidden>
+            ◆
+          </span>
+          {hasFragment && <span className="ck" aria-hidden>✓</span>}
+          <b>{t('search.category.collectible')}</b>
+          <small>{t('search.catFragSub')}</small>
+        </button>
+      </div>
     </div>
   );
 
@@ -220,14 +255,40 @@ export default function Search() {
       {tab === 'generator' && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="field">
-            <span className="label">{t('search.pattern')}</span>
-            <div className="gen-pats">
+            <span className="label gen-lb">{t('search.pattern')}</span>
+            <div className="pat-car" ref={carRef}>
+              {PATTERNS.map((p) => {
+                const look = PATTERN_LOOK[p];
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    data-p={p}
+                    className={`pat ${look.tone} ${pattern === p ? 'on' : ''}`}
+                    aria-pressed={pattern === p}
+                    onClick={(e) => {
+                      haptic.select();
+                      setPattern(p);
+                      e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    }}
+                  >
+                    {pattern === p && <span className="ck" aria-hidden>✓</span>}
+                    <b>{t(`search.pattern.${p}` as TKey)}</b>
+                    <span className="wm" aria-hidden>
+                      {look.mark}
+                    </span>
+                    <span className="ex">
+                      {look.ex.map((n) => (
+                        <span key={n}>@{n}</span>
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pat-dots" aria-hidden>
               {PATTERNS.map((p) => (
-                <button key={p} className={pattern === p ? 'on' : ''} onClick={() => (haptic.select(), setPattern(p))}>
-                  <i aria-hidden>{PATTERN_ICON[p]}</i>
-                  <b>{t(`search.pattern.${p}` as TKey)}</b>
-                  <code>@{PATTERN_EX[p]}</code>
-                </button>
+                <i key={p} className={pattern === p ? 'on' : ''} />
               ))}
             </div>
             <div className="hint">{t(`search.patternHint.${pattern}` as TKey)}</div>

@@ -589,17 +589,38 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .pf-name .page-title { font-size: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; border: 0; background: var(--glass, #fff); box-shadow: var(--glass-edge, inset 0 0 0 1px var(--hair)); color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 
-/* generator: compact pattern tiles */
-.gen-pats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.gen-pats button { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'i c' 'b b'; row-gap: 8px; column-gap: 8px; align-items: center; text-align: left; padding: 11px 12px; border: 0; border-radius: 16px; background: var(--glass, #fff); box-shadow: inset 0 0 0 1px var(--hair); font: inherit; color: var(--text); cursor: pointer; min-width: 0; transition: transform 0.15s var(--ease), background 0.2s; }
-.gen-pats button:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.gen-pats button:active { transform: scale(0.97); }
-.gen-pats i { grid-area: i; font-style: normal; font-size: 17px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 12px; background: #f1ebff; }
-.gen-pats b { grid-area: b; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gen-pats code { grid-area: c; justify-self: end; font-family: inherit; font-size: 12.5px; color: #7c3aed; font-weight: 600; }
-.gen-pats button.on { background: linear-gradient(140deg, #a78bfa, #7c3aed); color: #fff; box-shadow: 0 8px 18px rgba(124, 58, 237, 0.3); }
-.gen-pats button.on i { background: rgba(255, 255, 255, 0.22); }
-.gen-pats button.on code { color: #ede4ff; }
+/* generator: colourful pattern carousel + category cards */
+.gen-lb { display: flex; justify-content: space-between; align-items: baseline; }
+.gen-lb em { font-style: normal; font-weight: 600; font-size: 12px; color: var(--muted); }
+.pat-car { display: flex; gap: 10px; align-items: center; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -18px; padding: 6px 18px 16px; scroll-padding: 0 18px; }
+.pat-car::-webkit-scrollbar { display: none; }
+.pat { flex: none; scroll-snap-align: center; position: relative; overflow: hidden; width: 150px; height: 170px; border: 0; border-radius: 22px; padding: 12px; color: #fff; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 8px; cursor: pointer; opacity: 0.55; transform: scale(0.94); transition: transform 0.3s var(--ease), opacity 0.3s, box-shadow 0.3s; }
+.pat.on { opacity: 1; transform: none; box-shadow: 0 14px 26px rgba(20, 20, 60, 0.2); }
+.pat b { position: relative; z-index: 1; font-size: 14.5px; font-weight: 800; line-height: 1.2; }
+.pat > span.ck { top: auto; bottom: 12px; }
+.pat .wm { position: absolute; right: -6px; bottom: -20px; font-size: 84px; font-weight: 900; line-height: 1; opacity: 0.16; pointer-events: none; }
+.pat .ex { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 5px; margin-top: auto; }
+.pat .ex span { align-self: flex-start; background: #fff; border-radius: 9px; padding: 4px 8px; font-size: 12.5px; font-weight: 800; color: var(--tone); }
+.pat .ck, .cat-card .ck { position: absolute; z-index: 2; right: 10px; top: 10px; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--tone); font-size: 12px; font-weight: 900; display: grid; place-items: center; }
+.pat.violet { --tone: #6d28d9; background: linear-gradient(150deg, #a78bfa, #6d28d9); }
+.pat.blue { --tone: #2563eb; background: linear-gradient(150deg, #60a5fa, #2563eb); }
+.pat.pink { --tone: #db2777; background: linear-gradient(150deg, #f472b6, #db2777); }
+.pat.teal { --tone: #0f766e; background: linear-gradient(150deg, #2dd4bf, #0f766e); }
+.pat.amber { --tone: #c2410c; background: linear-gradient(150deg, #fbbf24, #ea580c); }
+.pat-dots { display: flex; gap: 5px; justify-content: center; margin-top: -6px; }
+.pat-dots i { width: 6px; height: 6px; border-radius: 3px; background: #cbd5e1; transition: width 0.3s var(--ease), background 0.3s; }
+.pat-dots i.on { width: 18px; background: #7c3aed; }
+.cat-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cat-card { position: relative; overflow: hidden; border: 0; border-radius: 22px; padding: 14px; min-height: 118px; color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; filter: saturate(0.2) brightness(1.25); opacity: 0.6; transition: filter 0.3s, opacity 0.3s, transform 0.15s var(--ease); }
+.cat-card:active { transform: scale(0.97); }
+.cat-card.on { filter: none; opacity: 1; box-shadow: 0 10px 22px rgba(20, 40, 100, 0.2); }
+.cat-card b { position: relative; z-index: 1; font-size: 16px; font-weight: 800; }
+.cat-card small { position: relative; z-index: 1; font-size: 12px; opacity: 0.88; }
+.cat-card .wm { position: absolute; right: -6px; top: -14px; font-size: 90px; font-weight: 900; line-height: 1; opacity: 0.18; }
+.cat-card .st { position: absolute; left: 14px; top: 14px; display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; background: rgba(255, 255, 255, 0.2); padding: 4px 8px; border-radius: 8px; }
+.cat-card .st i { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; }
+.cat-card.reg { --tone: #0072c6; background: linear-gradient(150deg, #4fc3ff, #0072c6); }
+.cat-card.frag { --tone: #4338ca; background: linear-gradient(150deg, #818cf8, #4338ca); }
 .pf-bal { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 16px 18px; border-radius: 22px; color: #fff; background: radial-gradient(90% 120% at 0% 0%, rgba(79, 195, 255, 0.45), transparent 60%), radial-gradient(80% 120% at 100% 100%, rgba(0, 152, 234, 0.4), transparent 60%), #0a1a2c; box-shadow: 0 12px 30px rgba(0, 50, 100, 0.22); }
 .pf-bal span { display: block; font-size: 12.5px; opacity: 0.7; }
 .pf-bal b { display: inline-flex; align-items: center; gap: 5px; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
