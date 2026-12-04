@@ -141,8 +141,8 @@ export interface Shop {
   referral_purchase_bonus: number;
   custom_min?: number;
   custom_max?: number;
-  /** GRAM (TON) top-ups; null when off. stars_per_ton is null while the price is unavailable. */
-  ton?: { stars_per_ton: number | null } | null;
+  /** Crypto top-ups: ⭐ per 1 GRAM / 1 USDT right now; null when off, a rate is null while unavailable. */
+  crypto?: { gram: number | null; usdt: number | null } | null;
 }
 
 export interface SearchTier {
@@ -155,8 +155,8 @@ export interface Order {
   kind: 'requests' | 'slot';
   quantity: number;
   price_stars: number;
-  currency?: 'XTR' | 'TON';
-  amount_ton?: string | null;
+  currency?: 'XTR' | 'TON' | 'USDT';
+  amount_crypto?: string | null;
   status: 'created' | 'paid' | 'refunded' | 'expired';
   created_at: string;
   paid_at: string | null;
@@ -288,12 +288,14 @@ export interface SupportThread {
   unread: number;
 }
 
+export type CryptoAsset = 'gram' | 'usdt';
+
 export interface TonOrder {
   order_id: string;
   stars: number;
-  address: string;
-  amount_nano: string;
-  comment: string;
-  payload: string;
+  asset: CryptoAsset;
+  amount: string;
+  /** what the wallet sends, ready for TON Connect */
+  messages: { address: string; amount: string; payload?: string }[];
   expires_at: string;
 }

@@ -32,8 +32,8 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = []
     init_data_max_age: int = 24 * 3600
 
-    # --- TON top-ups through TON Connect (off while TON_WALLET is empty) ---
-    ton_wallet: str = ''  # address that receives the payments
+    # --- GRAM / USDT top-ups through TON Connect (off when TON_WALLET is set empty) ---
+    ton_wallet: str = 'UQAr9YLqnZHf4w7HIJyfujrw32EADu7saljfwv9tuE_01B-d'  # receives GRAM and USDT; empty = off
     ton_network: Literal['mainnet', 'testnet'] = 'mainnet'
     toncenter_api_key: str = ''  # optional: lifts toncenter's 1 request/second limit
     toncenter_url: str = ''  # empty = toncenter.com for the network above
