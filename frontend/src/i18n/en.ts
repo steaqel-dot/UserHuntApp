@@ -265,6 +265,11 @@ export const en: Dict = {
   'profile.blocked': 'Account blocked',
   'profile.invite': 'Friends',
   'profile.topUp': 'Top up',
+  'profile.historySub': 'searches and finds',
+  'profile.favSub': 'saved',
+  'profile.monSub': 'slots in use',
+  'profile.friendsSub': 'stars for every friend',
+  'profile.call': 'Invite',
   'profile.operations': 'Balance history',
 
   'reason.signup_bonus': 'Welcome bonus',
