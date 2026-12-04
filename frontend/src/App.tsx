@@ -21,7 +21,7 @@ import Purchases from './pages/Purchases';
 import Referrals from './pages/Referrals';
 import Admin from './pages/admin/Admin';
 
-const ROOTS = ['/', '/tools', '/shop', '/profile'];
+const ROOTS = ['/', '/tools', '/profile'];
 
 /** Wires Telegram's native BackButton to the router. */
 function BackButtonSync() {
