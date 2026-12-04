@@ -117,6 +117,8 @@ export const useJobs = (enabled = true) =>
     initialPageParam: '',
     queryFn: ({ pageParam }) => api<Page<SearchJob>>(`/search?limit=20${pageParam ? `&cursor=${pageParam}` : ''}`),
     getNextPageParam: (p) => p.next_cursor ?? undefined,
+    // keep the home timeline's progress live while a search runs
+    refetchInterval: (q) => (q.state.data?.pages[0]?.items.some((j) => j.status === 'queued' || j.status === 'running') ? 4000 : false),
   });
 
 // ---------- favorites ----------

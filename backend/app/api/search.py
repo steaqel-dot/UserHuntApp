@@ -101,6 +101,9 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
     return job_dict(job)
 
 
+PREVIEW_N = 3
+
+
 @router.get('/search')
 async def list_searches(limit: int = 20, cursor: str | None = None, u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
     limit, offset = page_params(limit, cursor)
@@ -109,7 +112,18 @@ async def list_searches(limit: int = 20, cursor: str | None = None, u: User = De
             select(SearchJob).where(SearchJob.user_id == u.id).order_by(SearchJob.created_at.desc()).offset(offset).limit(limit + 1)
         )
     ).scalars().all()
-    return page([job_dict(j) for j in rows[:limit]], limit, offset, len(rows) > limit)
+    shown = rows[:limit]
+    # first few found names per search, for the list's preview chips
+    preview: dict[uuid.UUID, list[str]] = {}
+    if shown:
+        found = await db.execute(
+            select(SearchResult.job_id, SearchResult.username)
+            .where(SearchResult.job_id.in_([j.id for j in shown]), SearchResult.position < PREVIEW_N)
+            .order_by(SearchResult.job_id, SearchResult.position)
+        )
+        for jid, name in found.all():
+            preview.setdefault(jid, []).append(name)
+    return page([job_dict(j, preview=preview.get(j.id)) for j in shown], limit, offset, len(rows) > limit)
 
 
 async def _own_job(db: AsyncSession, job_id: str, user_id: int) -> SearchJob:

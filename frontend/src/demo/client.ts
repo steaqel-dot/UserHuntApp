@@ -64,6 +64,7 @@ const me = {
   monitor_slots: 5,
   monitors_used: 3,
   favorites_count: 4,
+  found_total: 7,
   referral_code: 'a7k2m9qp',
   is_admin: true,
   is_blocked: false,
@@ -124,14 +125,14 @@ interface Sim {
 const jobs = new Map<string, Sim>();
 
 function seedJob(id: string, done: boolean, minAgo: number): SearchJob {
-  const results = ['velo', 'mirak', 'tazu', 'kolin', 'nexo'].map((u) => card(u, 'free'));
+  const results = ['velor', 'mirak', 'tazun', 'kolin', 'nexor'].map((u) => card(u, 'free'));
   return {
     id,
     mode: 'generator',
     pattern: 'pronounceable',
     filters: {
-      length_min: 4,
-      length_max: 6,
+      length_min: 5,
+      length_max: 7,
       chars: 'letters',
       allow_underscore: false,
       starts_with: '',
@@ -155,7 +156,7 @@ function seedJob(id: string, done: boolean, minAgo: number): SearchJob {
 }
 jobs.set('d1', { job: seedJob('d1', true, 90), started: 0 });
 jobs.set('d2', {
-  job: { ...seedJob('d2', true, 60 * 26), mode: 'auto', pattern: null, results: [card('rixo', 'free'), card('zuma', 'free')], found: 2, target: 3 },
+  job: { ...seedJob('d2', true, 60 * 26), mode: 'auto', pattern: null, results: [card('rixol', 'free'), card('zumak', 'free')], found: 2, target: 3 },
   started: 0,
 });
 
@@ -268,7 +269,7 @@ function route(method: string, path: string, body: any): unknown {
 
   if (p === '/me') {
     if (method === 'PATCH') Object.assign(me, body);
-    return { ...me, favorites_count: favorites.size, monitors_used: monitors.length };
+    return { ...me, favorites_count: favorites.size, monitors_used: monitors.length, found_total: [...jobs.values()].reduce((n, s) => n + s.job.found, 0) };
   }
   if (p === '/me/notifications') return { ...me, can_notify: true };
   if (p === '/check') {
@@ -312,7 +313,7 @@ function route(method: string, path: string, body: any): unknown {
       jobs.set(id, { job, started: Date.now() });
       return job;
     }
-    if (seg.length === 1) return page([...jobs.values()].map((s) => tick(s)).reverse());
+    if (seg.length === 1) return page([...jobs.values()].map((s) => tick(s)).map((j) => ({ ...j, results: [], recent: [], preview: j.results.slice(0, 3).map((c) => c.username) })).reverse());
     const sim = jobs.get(seg[1]);
     if (!sim) throw new ApiError(404, 'NOT_FOUND', 'Not found');
     if (seg[2] === 'stop') {

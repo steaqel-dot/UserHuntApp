@@ -14,6 +14,8 @@ export interface Me {
   monitor_slots: number;
   monitors_used: number;
   favorites_count: number;
+  /** Names found across all of the user's searches. */
+  found_total: number;
   referral_code: string;
   is_admin: boolean;
   is_blocked: boolean;
@@ -91,6 +93,8 @@ export interface SearchJob {
   results: UsernameCard[];
   /** Last names the checker really checked for this search (newest first), only while active. */
   recent: { username: string; status: UsernameStatus }[];
+  /** First few found names; filled in the search list only. */
+  preview?: string[];
 }
 
 export interface Page<T> {

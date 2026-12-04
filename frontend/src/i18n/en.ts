@@ -95,6 +95,8 @@ export const en: Dict = {
   'home.historyShort': 'History',
   'home.buy': 'Top up',
   'home.buyHint': 'Balance in Telegram Stars',
+  'home.favL': 'favorites',
+  'home.foundOf': 'found {f} of {t}',
   'home.recent': 'Recent searches',
   'home.noRecent': 'Run your first search — results are saved here',
   'home.monitorsCount': '{used} of {total} slots',
