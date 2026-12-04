@@ -5,7 +5,9 @@ import { ApiError, newIdempotencyKey } from '../../api/client';
 import {
   useAdminGrant,
   useAdminMonitors,
+  useAdminPayHealth,
   useAdminPayments,
+  useAdminReconcile,
   useAdminPrices,
   useAdminRefund,
   useAdminSearches,
@@ -399,6 +401,47 @@ function UserSheet({ user, onClose }: { user: AdminUser | null; onClose: () => v
   );
 }
 
+function PayHealthCard() {
+  const { t, lang } = useT();
+  const q = useAdminPayHealth();
+  const rec = useAdminReconcile();
+  const toast = useToast();
+  const errText = useErrorText();
+  const w = q.data?.webhook;
+  const last = q.data?.last_reconcile;
+  const bad = !!w && (!!w.error || !w.url || !!w.last_error_message);
+  return (
+    <div className={`card pay-health ${bad ? 'bad' : 'ok'}`}>
+      <b>{t('admin.payHealth')}</b>
+      {q.isPending ? (
+        <span className="muted">…</span>
+      ) : (
+        <>
+          <span className="st">
+            <i />
+            {w?.error ?? (!w?.url ? t('admin.webhookNoUrl') : w.last_error_message ? `${t('admin.webhookErr')}: ${w.last_error_message}` : t('admin.webhookOk'))}
+          </span>
+          {w?.last_error_date && <small className="muted">{dateTime(w.last_error_date, lang)}</small>}
+          {!!w?.pending_update_count && <small className="muted">{t('admin.webhookPending', { n: w.pending_update_count })}</small>}
+          {last && <small className="muted">{t('admin.reconcileLast', { ago: relTime(new Date(last.at * 1000).toISOString(), lang), n: last.credited })}</small>}
+        </>
+      )}
+      <Button
+        size="sm"
+        loading={rec.isPending}
+        onClick={() =>
+          rec.mutateAsync().then(
+            (r) => toast(t('admin.reconcileDone', { seen: r.transactions_seen, n: r.credited }), r.credited ? 'success' : undefined),
+            (e) => toast(errText(e), 'error'),
+          )
+        }
+      >
+        {t('admin.reconcile')}
+      </Button>
+    </div>
+  );
+}
+
 function Payments() {
   const { t, lang } = useT();
   const q = useAdminPayments();
@@ -408,7 +451,9 @@ function Payments() {
   if (q.isPending) return <Loading rows={5} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   return (
-    <div className="list">
+    <>
+      <PayHealthCard />
+      <div className="list">
       {q.data.items.map((p) => (
         <div className="row" key={p.id} style={{ cursor: 'default' }}>
           <div className="grow">
@@ -441,6 +486,7 @@ function Payments() {
         </div>
       ))}
     </div>
+    </>
   );
 }
 

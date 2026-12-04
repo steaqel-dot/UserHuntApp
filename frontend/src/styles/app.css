@@ -827,3 +827,10 @@ html:has(.overlay) .app::before, html:has(.overlay) .balance-card::before, html:
 .sup-topics button { padding: 9px 14px; border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--elev); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .sup-topics button:active { transform: scale(0.96); }
 @media (prefers-reduced-motion: reduce) { .bubble { animation: none; } }
+
+/* admin: payments intake health */
+.pay-health { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; margin-bottom: 10px; }
+.pay-health .st { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.pay-health .st i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-50); }
+.pay-health.bad .st i { background: var(--red); box-shadow: 0 0 0 3px var(--red-50); }
+.pay-health .btn { margin-top: 8px; }

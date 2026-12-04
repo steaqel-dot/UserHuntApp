@@ -147,6 +147,54 @@ async def on_successful_payment(user_id: int, payload: str, charge_id: str, curr
         await notifier.send(uid, text, lang, effect='party')
 
 
+RECONCILE_KEY = 'stars:tx_offset'
+
+
+async def reconcile(redis) -> dict:
+    """Credits orders that Telegram has been paid for but whose successful_payment never reached us
+    (webhook down, deploy in progress, errors). Reads the bot's Star transactions (oldest first),
+    resuming from a saved offset and always re-reading the last page. Idempotent: an order is credited
+    once, keyed by the order itself; unknown or foreign payloads are left alone (never auto-refunded here)."""
+    bot = get_bot()
+    offset = int(await redis.get(RECONCILE_KEY) or 0)
+    seen = credited = 0
+    while True:
+        page = (await bot.get_star_transactions(offset=offset, limit=100)).transactions
+        seen += len(page)
+        for tx in page:
+            src = tx.source
+            payload = getattr(src, 'invoice_payload', None)
+            if getattr(src, 'type', None) != 'user' or not payload or getattr(src, 'transaction_type', None) not in (None, 'invoice_payment'):
+                continue
+            try:
+                oid = uuid.UUID(payload)
+            except ValueError:
+                continue
+            async with sessionmaker()() as db:
+                order = await db.get(Order, oid)
+            if order is None or order.status != OrderStatus.created or order.user_id != src.user.id or order.price_stars != tx.amount:
+                continue
+            log.warning('reconcile: order %s was paid (tx %s) but not credited; crediting now', order.id, tx.id)
+            await on_successful_payment(src.user.id, payload, tx.id, 'XTR', tx.amount)
+            credited += 1
+        if len(page) < 100:
+            await redis.set(RECONCILE_KEY, max(0, offset + len(page) - 100))
+            break
+        offset += len(page)
+    return {'transactions_seen': seen, 'credited': credited}
+
+
+async def webhook_health() -> dict:
+    info = await get_bot().get_webhook_info()
+    return {
+        'url': info.url,
+        'pending_update_count': info.pending_update_count,
+        'last_error_date': info.last_error_date,
+        'last_error_message': info.last_error_message,
+        'allowed_updates': info.allowed_updates,
+    }
+
+
 async def refund(db: AsyncSession, order: Order) -> Order:
     """Admin refund: returns Stars via refundStarPayment and takes back what was granted."""
     if order.status != OrderStatus.paid or not order.telegram_payment_charge_id:

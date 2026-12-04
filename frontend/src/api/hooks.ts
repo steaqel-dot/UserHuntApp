@@ -358,3 +358,22 @@ export function useAdminSupportAnswer(userId: number) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'support'] }),
   });
 }
+
+export interface PayHealth {
+  webhook: { url?: string; pending_update_count?: number; last_error_date?: string | null; last_error_message?: string | null; error?: string };
+  last_reconcile: { transactions_seen: number; credited: number; at: number } | null;
+}
+
+export const useAdminPayHealth = () =>
+  useQuery({ queryKey: ['admin', 'payhealth'], queryFn: () => api<PayHealth>('/admin/payments/health'), refetchInterval: 60_000 });
+
+export function useAdminReconcile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ transactions_seen: number; credited: number }>('/admin/payments/reconcile', { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'payhealth'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'payments'] });
+    },
+  });
+}

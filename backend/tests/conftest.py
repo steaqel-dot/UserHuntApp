@@ -22,6 +22,7 @@ os.environ['CORS_ORIGINS'] = 'https://someone.github.io/UserHuntApp/'
 os.environ['SESSION_MIN_INTERVAL'] = '0'
 os.environ['MANUAL_CHECK_TIMEOUT'] = '10'
 os.environ['SET_WEBHOOK_ON_START'] = '0'
+os.environ['RECONCILE_PAYMENTS'] = '0'
 os.environ['MEDIA_DIR'] = str(Path(__file__).parent / '.media')
 os.environ['TG_API_ID'] = '1'
 os.environ['TG_API_HASH'] = 'x'
@@ -60,6 +61,7 @@ class FakeBot:
         self.photos: list[tuple[int, str, dict]] = []
         self.kw: list[dict] = []
         self.reject_effects = False
+        self.star_txs: list = []
 
     async def send_message(self, chat_id, text, **kw):
         if chat_id in self.forbidden:
@@ -87,6 +89,17 @@ class FakeBot:
     async def refund_star_payment(self, user_id, telegram_payment_charge_id):
         self.refunds.append((user_id, telegram_payment_charge_id))
         return True
+
+    async def get_star_transactions(self, offset=0, limit=100):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(transactions=self.star_txs[offset : offset + limit])
+
+    async def get_webhook_info(self):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(url='https://userhunt.test/api/telegram/webhook', pending_update_count=3, last_error_date=None,
+                               last_error_message='Connection timed out', allowed_updates=['message', 'pre_checkout_query'])
 
     async def save_prepared_inline_message(self, **kw):
         self.prepared.append(kw)
