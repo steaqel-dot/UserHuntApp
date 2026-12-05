@@ -226,6 +226,7 @@ class PricesIn(BaseModel):
     referral_purchase_bonus: int = Field(ge=0, le=1000)
     search_target_default: int = Field(ge=1, le=20)
     check_price: int = Field(ge=0, le=100000)
+    theme_price: int = Field(ge=1, le=100000)
     search_tiers: list[TierIn] = Field(min_length=1, max_length=8)
 
 
@@ -238,6 +239,7 @@ async def _prices(db: AsyncSession) -> dict:
         'referral_purchase_bonus': conf['referral_purchase_bonus'],
         'search_target_default': conf['search_target_default'],
         'check_price': conf['check_price'],
+        'theme_price': conf['theme_price'],
         'search_tiers': settings_store.search_tiers(conf),
     }
 

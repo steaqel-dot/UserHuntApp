@@ -12,6 +12,8 @@ export interface Me {
   language: Lang;
   balance: number;
   monitor_slots: number;
+  /** the premium «by meaning» generator is paid for */
+  theme_unlocked?: boolean;
   monitors_used: number;
   favorites_count: number;
   /** Names found across all of the user's searches. */
@@ -136,6 +138,8 @@ export interface Shop {
   slots_total: number;
   free_requests: number;
   check_price: number;
+  /** one-time price of the premium «by meaning» generator */
+  theme_price?: number;
   search_tiers: SearchTier[];
   referral_join_bonus: number;
   referral_purchase_bonus: number;
@@ -249,6 +253,7 @@ export interface AdminPrices {
   referral_purchase_bonus: number;
   search_target_default: number;
   check_price: number;
+  theme_price: number;
   search_tiers: SearchTier[];
 }
 

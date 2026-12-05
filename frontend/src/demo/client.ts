@@ -54,6 +54,8 @@ function card(username: string, status: UsernameStatus | null, extra: Partial<Us
   };
 }
 
+const THEME_PRICE = 149;
+
 const me = {
   id: 777,
   first_name: 'Alex',
@@ -62,6 +64,7 @@ const me = {
   language: 'ru' as const,
   balance: 740,
   monitor_slots: 5,
+  theme_unlocked: false,
   monitors_used: 3,
   favorites_count: 4,
   found_total: 7,
@@ -290,7 +293,17 @@ function route(method: string, path: string, body: any): unknown {
     const m = monitors.find((x) => x.username === u);
     return f ?? card(u, m?.last_status ?? (u.length <= 4 ? 'fragment_available' : 'free'), { is_monitored: !!m });
   }
+  if (p === '/search/theme/unlock') {
+    if (!me.theme_unlocked) {
+      if (me.balance < THEME_PRICE) throw new ApiError(402, 'INSUFFICIENT_BALANCE', 'Not enough stars');
+      me.balance -= THEME_PRICE;
+      me.theme_unlocked = true;
+    }
+    return { theme_unlocked: true, balance: me.balance };
+  }
   if (seg[0] === 'search') {
+    if (method === 'POST' && seg.length === 1 && body.pattern === 'theme' && !me.theme_unlocked)
+      throw new ApiError(403, 'THEME_LOCKED', 'Unlock the mode first');
     if (method === 'POST' && seg.length === 1) {
       const id = 'j' + Date.now();
       const job: SearchJob = {
@@ -394,6 +407,7 @@ function route(method: string, path: string, body: any): unknown {
       slots_total: me.monitor_slots,
       free_requests: 30,
       check_price: 3,
+      theme_price: THEME_PRICE,
       search_tiers: TIERS,
       referral_join_bonus: 10,
       referral_purchase_bonus: 15,
@@ -532,6 +546,7 @@ function route(method: string, path: string, body: any): unknown {
           referral_purchase_bonus: 15,
           search_target_default: 5,
           check_price: 3,
+          theme_price: THEME_PRICE,
           search_tiers: TIERS,
         };
   if (p === '/admin/sessions/login') return { flow_id: 'demo', next: 'code', phone_masked: '+799•••••' + String(body.phone).slice(-3) };

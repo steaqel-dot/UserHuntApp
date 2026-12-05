@@ -552,6 +552,7 @@ function Prices() {
         {numField('referral_purchase_bonus', 'admin.refBuy')}
         {numField('search_target_default', 'admin.searchTarget')}
         {numField('check_price', 'admin.checkPrice')}
+        {numField('theme_price', 'admin.themePrice')}
       </div>
       <div className="section-title">{t('admin.searchTiers')}</div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

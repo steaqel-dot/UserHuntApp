@@ -164,10 +164,24 @@ async def test_theme_search(http, checker_env):
     """«By meaning»: the theme is turned into words once, stored with the job, and names are built from them."""
     uid = 4003
     await me(http, uid)
-    await _set_balance(uid, 60)
-    prev = (await http.get('/api/themes', params={'q': 'кофе'}, headers=auth(uid))).json()
+    await _set_balance(uid, 100)
+    prev = (await http.get('/api/themes', params={'q': 'кофе'}, headers=auth(uid))).json()  # the preview is free
     assert prev['theme'] == 'coffee' and 'latte' in prev['words']
-    body = {'mode': 'generator', 'pattern': 'theme', 'theme': '', 'filters': {'length_min': 5, 'length_max': 8}, 'target': 3}
+    body = {'mode': 'generator', 'pattern': 'theme', 'theme': 'кофе', 'filters': {'length_min': 5, 'length_max': 8}, 'target': 3}
+    # a premium mode: locked until it is paid for once
+    assert (await me(http, uid))['theme_unlocked'] is False
+    assert (await http.get('/api/shop', headers=auth(uid))).json()['theme_price'] == 149
+    r = await http.post('/api/search', json=body, headers={**auth(uid), **key()})
+    assert r.status_code == 403 and r.json()['error']['code'] == 'THEME_LOCKED'
+    r = await http.post('/api/search/theme/unlock', headers=auth(uid))
+    assert r.status_code == 402 and r.json()['error']['code'] == 'INSUFFICIENT_BALANCE'
+    await _set_balance(uid, 209)
+    u1 = (await http.post('/api/search/theme/unlock', headers=auth(uid))).json()
+    u2 = (await http.post('/api/search/theme/unlock', headers=auth(uid))).json()  # a double tap charges once
+    assert u1 == u2 == {'theme_unlocked': True, 'balance': 60}
+    m = await me(http, uid)
+    assert m['theme_unlocked'] is True and m['balance'] == 60
+    body['theme'] = ''
     r = await http.post('/api/search', json=body, headers={**auth(uid), **key()})
     assert r.status_code == 422 and r.json()['error']['code'] == 'THEME_EMPTY'
     assert (await me(http, uid))['balance'] == 60  # nothing charged
@@ -393,14 +407,15 @@ async def test_admin(http):
     p = (await http.get('/api/admin/prices', headers=auth(ADMIN))).json()
     p['slot_prices'] = [60, 80, 120]
     assert 'products' not in p
-    p['check_price'] = 4
+    p['check_price'], p['theme_price'] = 4, 199
     p['search_tiers'] = [{'depth': 300, 'price': 80}, {'depth': 150, 'price': 40}]
     p2 = (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).json()
     assert p2['slot_prices'] == [60, 80, 120]
-    assert p2['check_price'] == 4 and p2['search_tiers'] == [{'depth': 150, 'price': 40}, {'depth': 300, 'price': 80}]
+    assert p2['theme_price'] == 199 and p2['check_price'] == 4 and p2['search_tiers'] == [{'depth': 150, 'price': 40}, {'depth': 300, 'price': 80}]
     p['search_tiers'] = [{'depth': 150, 'price': 40}, {'depth': 150, 'price': 50}]
     assert (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).status_code == 422
     # put the defaults back for the other tests
+    p['theme_price'] = 149
     p['check_price'], p['search_tiers'] = 3, [{'depth': d, 'price': c} for d, c in ((100, 30), (250, 60), (500, 100), (1000, 175))]
     assert (await http.put('/api/admin/prices', json=p, headers=auth(ADMIN))).status_code == 200
     assert (await http.get('/api/shop', headers=auth(uid))).json()['next_slot_price'] == 60

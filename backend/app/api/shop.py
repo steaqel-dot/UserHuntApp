@@ -43,6 +43,7 @@ async def shop(u: User = Depends(active_user), db: AsyncSession = Depends(get_db
         'slots_total': u.monitor_slots,
         'free_requests': conf['free_requests'],
         'check_price': conf['check_price'],
+        'theme_price': conf['theme_price'],
         'search_tiers': settings_store.search_tiers(conf),
         'referral_join_bonus': conf['referral_join_bonus'],
         'referral_purchase_bonus': conf['referral_purchase_bonus'],

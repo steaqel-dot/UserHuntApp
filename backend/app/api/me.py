@@ -33,6 +33,7 @@ async def me_dict(db: AsyncSession, u: User) -> dict:
         'language': u.language,
         'balance': u.balance,
         'monitor_slots': u.monitor_slots,
+        'theme_unlocked': u.theme_unlocked,
         'monitors_used': used,
         'favorites_count': favs,
         'found_total': int(found),

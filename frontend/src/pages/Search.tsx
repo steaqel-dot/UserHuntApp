@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, newIdempotencyKey } from '../api/client';
-import { useCreateSearch, useShop, useThemeWords } from '../api/hooks';
+import { useCreateSearch, useMe, useShop, useThemeWords, useUnlockTheme } from '../api/hooks';
 import type { CharKind, GeneratorPattern, SearchFilters } from '../api/types';
 import { IHistory } from '../components/Icons';
 import { UsernameCheckForm } from '../components/UsernameInput';
 import { Seg, Switch, useErrorText, useToast } from '../components/ui';
 import { useT, type TKey } from '../i18n';
-import { haptic } from '../lib/telegram';
+import { confirmDialog, haptic } from '../lib/telegram';
 import { useQuickCheck } from '../lib/useQuickCheck';
 
 type Tab = 'auto' | 'manual' | 'generator';
@@ -67,6 +67,8 @@ export default function Search() {
 
   const create = useCreateSearch();
   const shop = useShop();
+  const me = useMe().data;
+  const unlock = useUnlockTheme();
   const quick = useQuickCheck();
   const toast = useToast();
   const errText = useErrorText();
@@ -84,6 +86,8 @@ export default function Search() {
   const startIssue = f.starts_with !== '' && !/^[a-z]/.test(f.starts_with);
   const byTheme = tab === 'generator' && pattern === 'theme';
   const themeIssue = byTheme && theme.trim().length < 2;
+  const locked = !me?.theme_unlocked; // «by meaning» is a premium mode, paid once
+  const themePrice = shop.data?.theme_price ?? 149;
   useEffect(() => {
     // «by meaning» comes first: names built from words read better up to 8 letters
     if (byTheme && !widened.current) {
@@ -91,6 +95,25 @@ export default function Search() {
       setF((p) => (p.length_max < 8 ? { ...p, length_max: 8 } : p));
     }
   }, [byTheme]);
+
+  async function unlockTheme() {
+    haptic.tap();
+    if ((me?.balance ?? 0) < themePrice) {
+      toast(t('err.INSUFFICIENT_BALANCE'), 'error');
+      nav('/shop');
+      return;
+    }
+    if (!(await confirmDialog(t('search.premConfirm', { n: themePrice })))) return;
+    try {
+      await unlock.mutateAsync();
+      haptic.success();
+      toast(t('search.premDone'), 'success');
+    } catch (e) {
+      haptic.error();
+      if (e instanceof ApiError && e.code === 'INSUFFICIENT_BALANCE') nav('/shop');
+      toast(errText(e), 'error');
+    }
+  }
 
   async function start() {
     haptic.tap();
@@ -319,6 +342,7 @@ export default function Search() {
                   >
                     {pattern === p && <span className="ck" aria-hidden>✓</span>}
                     <b>{t(`search.pattern.${p}` as TKey)}</b>
+                    {p === 'theme' && <span className={`pat-pro${locked ? ' lk' : ''}`}>{locked ? `🔒 ${t('search.premium')} · ${themePrice} ⭐` : '✦ PRO'}</span>}
                     <span className="wm" aria-hidden>
                       {look.mark}
                     </span>
@@ -338,6 +362,25 @@ export default function Search() {
             </div>
             <div className="hint">{t(`search.patternHint.${pattern}` as TKey)}</div>
           </div>
+          {pattern === 'theme' && locked && (
+            <div className="prem">
+              <div className="prem-hd">
+                <span className="prem-ic" aria-hidden>
+                  ✦
+                </span>
+                <div>
+                  <b>{t('search.premTitle')}</b>
+                  <span>{t('search.premSub')}</span>
+                </div>
+                <em>{t('common.stars', { n: themePrice })}</em>
+              </div>
+              <ul>
+                <li>{t('search.prem1')}</li>
+                <li>{t('search.prem2')}</li>
+                <li>{t('search.prem3')}</li>
+              </ul>
+            </div>
+          )}
           {pattern === 'theme' && (
             <div className="field">
               <label>{t('search.themeLabel')}</label>
@@ -441,18 +484,28 @@ export default function Search() {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className={`go-btn ${tab === 'generator' ? 'violet' : 'blue'}`}
-            disabled={lengthIssue || startIssue || themeIssue || !tier || create.isPending}
-            onClick={start}
-          >
-            <span>
-              {t(tab === 'generator' ? 'search.goGen' : 'search.goAuto')}
-              <small>{t('search.refundShort')}</small>
-            </span>
-            <em>{create.isPending ? <span className="spinner" /> : t('common.stars', { n: tier?.price ?? '…' })}</em>
-          </button>
+          {byTheme && locked ? (
+            <button type="button" className="go-btn sun" disabled={unlock.isPending || !me} onClick={unlockTheme}>
+              <span>
+                {t('search.premBtn')}
+                <small>{t('search.premBtnSub')}</small>
+              </span>
+              <em>{unlock.isPending ? <span className="spinner" /> : t('common.stars', { n: themePrice })}</em>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`go-btn ${tab === 'generator' ? 'violet' : 'blue'}`}
+              disabled={lengthIssue || startIssue || themeIssue || !tier || create.isPending}
+              onClick={start}
+            >
+              <span>
+                {t(tab === 'generator' ? 'search.goGen' : 'search.goAuto')}
+                <small>{t('search.refundShort')}</small>
+              </span>
+              <em>{create.isPending ? <span className="spinner" /> : t('common.stars', { n: tier?.price ?? '…' })}</em>
+            </button>
+          )}
         </>
       )}
     </div>

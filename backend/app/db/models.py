@@ -54,6 +54,7 @@ class LedgerReason(str, enum.Enum):
     referral_purchase = 'referral_purchase'
     admin_adjust = 'admin_adjust'
     slot = 'slot'  # monitoring slot paid from the balance
+    premium = 'premium'  # «by meaning» generator unlocked for good
 
 
 class OrderKind(str, enum.Enum):
@@ -96,6 +97,7 @@ class User(Base):
     balance: Mapped[int] = mapped_column(Integer, default=0)
     monitor_slots: Mapped[int] = mapped_column(Integer, default=1)
     slots_purchased: Mapped[int] = mapped_column(Integer, default=0)
+    theme_unlocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default='false')
     referral_code: Mapped[str] = mapped_column(String(16), unique=True)
     referred_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('users.id', ondelete='SET NULL'))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)

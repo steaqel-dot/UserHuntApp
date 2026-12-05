@@ -58,6 +58,19 @@ async def enqueue_search(job_id: uuid.UUID):
     await r.enqueue_job('run_search', str(job_id), _queue_name=QUEUE_SLOW, _job_id=f'search:{job_id}:{uuid.uuid4().hex[:6]}')
 
 
+@router.post('/search/theme/unlock')
+async def unlock_theme(u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
+    """Unlocks the «by meaning» generator for good, paid once from the balance. One ledger key per
+    user, so a retry or a double tap never charges twice."""
+    if not u.theme_unlocked:
+        price = await settings_store.get(db, 'theme_price')
+        await billing.apply(db, u.id, -int(price), LedgerReason.premium, f'theme_unlock:{u.id}', 'premium', 'theme')
+        u.theme_unlocked = True
+        await db.commit()
+        await db.refresh(u)
+    return {'theme_unlocked': True, 'balance': u.balance}
+
+
 @router.post('/search')
 async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: User = Depends(active_user), db: AsyncSession = Depends(get_db)):
     jkey = f'{u.id}:{key}'
@@ -67,6 +80,8 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
 
     filters = body.filters.model_dump()
     if body.mode == 'generator' and body.pattern == 'theme':
+        if not u.theme_unlocked:
+            raise AppError('THEME_LOCKED', 'The «by meaning» generator is a premium mode: unlock it first', status=403)
         _, words = themes.related(body.theme)
         if not words:
             raise AppError('THEME_EMPTY', 'Nothing to build names from: type a word or a theme', status=422)
