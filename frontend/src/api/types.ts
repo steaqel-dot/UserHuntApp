@@ -65,14 +65,22 @@ export interface SearchFilters {
   category: 'regular' | 'collectible' | 'all';
 }
 
-export type GeneratorPattern = 'word' | 'pronounceable' | 'repeat' | 'word_number' | 'short';
+export type GeneratorPattern = 'word' | 'pronounceable' | 'repeat' | 'word_number' | 'short' | 'theme';
 
 export interface CreateSearchBody {
   mode: 'auto' | 'generator';
   filters: SearchFilters;
   pattern?: GeneratorPattern;
+  /** «by meaning»: what the names should be about */
+  theme?: string;
   target: number;
   depth?: number;
+}
+
+/** Which words a theme turns into (preview for the «by meaning» generator). */
+export interface ThemeWords {
+  theme: string | null;
+  words: string[];
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'cancelled' | 'failed';

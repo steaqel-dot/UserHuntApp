@@ -17,7 +17,7 @@ from app.db.models import Check, JobStatus, LedgerReason, SearchJob, SearchResul
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import QUEUE_SLOW, get_redis
-from app.services import billing, records, settings_store
+from app.services import billing, records, settings_store, themes
 from app.services.generator import Spec, spec_problem
 
 log = logging.getLogger(__name__)
@@ -40,9 +40,17 @@ class Filters(BaseModel):
 class CreateSearch(BaseModel):
     mode: Literal['auto', 'generator']
     filters: Filters
-    pattern: Literal['word', 'pronounceable', 'repeat', 'word_number', 'short'] | None = None
+    pattern: Literal['word', 'pronounceable', 'repeat', 'word_number', 'short', 'theme'] | None = None
+    theme: str = Field(default='', max_length=40)  # «by meaning»: what the names should be about
     target: int = Field(default=5, ge=1, le=20)
     depth: int = Field(default=0, ge=0, le=100000)  # names to check at most; 0 = the cheapest tier
+
+
+@router.get('/themes')
+async def theme_words(q: str = '', u: User = Depends(active_user)):
+    """Preview for the «by meaning» generator: which words a theme turns into."""
+    key, words = themes.related(q[:40])
+    return {'theme': key, 'words': words}
 
 
 async def enqueue_search(job_id: uuid.UUID):
@@ -57,7 +65,13 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
     if existing is not None:
         return job_dict(existing)
 
-    spec = Spec.from_filters(body.filters.model_dump(), body.mode, body.pattern)
+    filters = body.filters.model_dump()
+    if body.mode == 'generator' and body.pattern == 'theme':
+        _, words = themes.related(body.theme)
+        if not words:
+            raise AppError('THEME_EMPTY', 'Nothing to build names from: type a word or a theme', status=422)
+        filters.update(theme=body.theme.strip(), words=words)
+    spec = Spec.from_filters(filters, body.mode, body.pattern)
     problem = spec_problem(spec)
     if problem:
         raise AppError('VALIDATION', problem, status=422)
@@ -81,7 +95,7 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
         user_id=u.id,
         mode=body.mode,
         pattern=body.pattern if body.mode == 'generator' else None,
-        filters=body.filters.model_dump(),
+        filters=filters,
         seed=random.SystemRandom().randrange(1, 2**62),
         status=JobStatus.queued,
         target=body.target,

@@ -160,6 +160,27 @@ async def test_search_resumes_without_recharge(http, checker_env):
     assert (await me(http, uid))['balance'] == 0
 
 
+async def test_theme_search(http, checker_env):
+    """«By meaning»: the theme is turned into words once, stored with the job, and names are built from them."""
+    uid = 4003
+    await me(http, uid)
+    await _set_balance(uid, 60)
+    prev = (await http.get('/api/themes', params={'q': 'кофе'}, headers=auth(uid))).json()
+    assert prev['theme'] == 'coffee' and 'latte' in prev['words']
+    body = {'mode': 'generator', 'pattern': 'theme', 'theme': '', 'filters': {'length_min': 5, 'length_max': 8}, 'target': 3}
+    r = await http.post('/api/search', json=body, headers={**auth(uid), **key()})
+    assert r.status_code == 422 and r.json()['error']['code'] == 'THEME_EMPTY'
+    assert (await me(http, uid))['balance'] == 60  # nothing charged
+    job = (await http.post('/api/search', json={**body, 'theme': 'кофе'}, headers={**auth(uid), **key()})).json()
+    assert job['pattern'] == 'theme' and job['filters']['theme'] == 'кофе' and job['filters']['words'] == prev['words']
+    calls_before = len(checker_env['client'].calls)
+    await checker_env['w']._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:theme')
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    assert st['checked'] > 0
+    checked = checker_env['client'].calls[calls_before:]
+    assert checked and sum(any(w[:4] in n for w in prev['words'] if len(w) >= 4) for n in checked) >= len(checked) * 0.6
+
+
 async def test_search_stop_and_fail_refund(http, checker_env):
     w = checker_env['w']
     uid = 4002

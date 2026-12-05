@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, newIdempotencyKey } from '../api/client';
-import { useCreateSearch, useShop } from '../api/hooks';
+import { useCreateSearch, useShop, useThemeWords } from '../api/hooks';
 import type { CharKind, GeneratorPattern, SearchFilters } from '../api/types';
 import { IHistory } from '../components/Icons';
 import { UsernameCheckForm } from '../components/UsernameInput';
@@ -27,9 +27,11 @@ const DEFAULT_FILTERS: SearchFilters = {
   category: 'regular',
 };
 
-const PATTERNS: GeneratorPattern[] = ['pronounceable', 'word', 'repeat', 'word_number', 'short'];
+const PATTERNS: GeneratorPattern[] = ['theme', 'pronounceable', 'word', 'repeat', 'word_number', 'short'];
+const THEME_SUGGEST = ['кофе', 'крипта', 'космос', 'музыка', 'котики', 'игры', 'аниме'];
 // Pattern carousel: each pattern has its own colour, a big watermark glyph and a few example names (5+ chars).
 const PATTERN_LOOK: Record<GeneratorPattern, { tone: string; mark: string; ex: string[] }> = {
+  theme: { tone: 'sun', mark: '✦', ex: ['aromocha', 'lunova', 'kittix'] },
   pronounceable: { tone: 'violet', mark: 'Aa', ex: ['kavor', 'melix', 'tobar'] },
   word: { tone: 'blue', mark: 'W', ex: ['pixel', 'storm', 'ember'] },
   repeat: { tone: 'pink', mark: '∞', ex: ['lolol', 'abbba', 'kekek'] },
@@ -50,7 +52,15 @@ export default function Search() {
   const setTab = (v: Tab) => setParams({ tab: v }, { replace: true });
 
   const [f, setF] = useState<SearchFilters>(DEFAULT_FILTERS);
-  const [pattern, setPattern] = useState<GeneratorPattern>('pronounceable');
+  const [pattern, setPattern] = useState<GeneratorPattern>('theme');
+  const [theme, setTheme] = useState('');
+  const [themeQ, setThemeQ] = useState(''); // debounced copy for the preview
+  useEffect(() => {
+    const id = setTimeout(() => setThemeQ(theme.trim()), 350);
+    return () => clearTimeout(id);
+  }, [theme]);
+  const themeWords = useThemeWords(themeQ);
+  const widened = useRef(false);
   const carRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState(1); // index into the ready-made modes; «Оптимально» by default
   const set = <K extends keyof SearchFilters>(k: K, v: SearchFilters[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -72,6 +82,15 @@ export default function Search() {
   const minLen = f.category === 'regular' ? 5 : 4;
   const lengthIssue = f.starts_with.length + f.ends_with.length > f.length_max;
   const startIssue = f.starts_with !== '' && !/^[a-z]/.test(f.starts_with);
+  const byTheme = tab === 'generator' && pattern === 'theme';
+  const themeIssue = byTheme && theme.trim().length < 2;
+  useEffect(() => {
+    // «by meaning» comes first: names built from words read better up to 8 letters
+    if (byTheme && !widened.current) {
+      widened.current = true;
+      setF((p) => (p.length_max < 8 ? { ...p, length_max: 8 } : p));
+    }
+  }, [byTheme]);
 
   async function start() {
     haptic.tap();
@@ -82,6 +101,7 @@ export default function Search() {
           mode: tab === 'generator' ? 'generator' : 'auto',
           filters: f,
           pattern: tab === 'generator' ? pattern : undefined,
+          theme: byTheme ? theme.trim() : undefined,
           target: findN,
           depth: tier?.depth,
         },
@@ -293,6 +313,7 @@ export default function Search() {
                     onClick={(e) => {
                       haptic.select();
                       setPattern(p);
+                      if (p === 'theme' && f.length_max < 8) set('length_max', 8);
                       e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                     }}
                   >
@@ -317,39 +338,80 @@ export default function Search() {
             </div>
             <div className="hint">{t(`search.patternHint.${pattern}` as TKey)}</div>
           </div>
+          {pattern === 'theme' && (
+            <div className="field">
+              <label>{t('search.themeLabel')}</label>
+              <label className="ct-in">
+                <span className="at">✦</span>
+                <input
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value.slice(0, 40))}
+                  placeholder={t('search.themePh')}
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                {theme && (
+                  <button type="button" className="x" onClick={() => setTheme('')} aria-label={t('common.delete')}>
+                    ✕
+                  </button>
+                )}
+              </label>
+              <div className="ct-sug">
+                {THEME_SUGGEST.map((w) => (
+                  <button type="button" key={w} className={theme === w ? 'on' : ''} onClick={() => (haptic.select(), setTheme(theme === w ? '' : w))}>
+                    {w}
+                  </button>
+                ))}
+              </div>
+              {themeQ.length >= 2 && themeWords.data && (
+                <div className="theme-words">
+                  <span className="hint">
+                    {themeWords.data.words.length === 0 ? t('search.themeNone') : themeWords.data.theme ? t('search.themeFound') : t('search.themeOwn')}
+                  </span>
+                  <div>
+                    {themeWords.data.words.slice(0, 12).map((w) => (
+                      <span key={w}>{w}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {categoryBlock}
           {lengthBlock}
-          <div className="field">
-            <label>{t('search.contains')}</label>
-            <label className="ct-in">
-              <span className="at">@</span>
-              <input
-                value={f.contains}
-                onChange={(e) => set('contains', clean(e.target.value))}
-                placeholder="cat"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              {f.contains && (
-                <button type="button" className="x" onClick={() => set('contains', '')} aria-label={t('common.delete')}>
-                  ✕
-                </button>
-              )}
-            </label>
-            <div className="ct-sug">
-              {SUGGEST.map((w) => (
-                <button
-                  type="button"
-                  key={w}
-                  className={f.contains === w ? 'on' : ''}
-                  onClick={() => (haptic.select(), set('contains', f.contains === w ? '' : w))}
-                >
-                  {w}
-                </button>
-              ))}
+          {pattern !== 'theme' && (
+            <div className="field">
+              <label>{t('search.contains')}</label>
+              <label className="ct-in">
+                <span className="at">@</span>
+                <input
+                  value={f.contains}
+                  onChange={(e) => set('contains', clean(e.target.value))}
+                  placeholder="cat"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                {f.contains && (
+                  <button type="button" className="x" onClick={() => set('contains', '')} aria-label={t('common.delete')}>
+                    ✕
+                  </button>
+                )}
+              </label>
+              <div className="ct-sug">
+                {SUGGEST.map((w) => (
+                  <button
+                    type="button"
+                    key={w}
+                    className={f.contains === w ? 'on' : ''}
+                    onClick={() => (haptic.select(), set('contains', f.contains === w ? '' : w))}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -382,7 +444,7 @@ export default function Search() {
           <button
             type="button"
             className={`go-btn ${tab === 'generator' ? 'violet' : 'blue'}`}
-            disabled={lengthIssue || startIssue || !tier || create.isPending}
+            disabled={lengthIssue || startIssue || themeIssue || !tier || create.isPending}
             onClick={start}
           >
             <span>

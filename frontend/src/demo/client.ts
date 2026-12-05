@@ -401,6 +401,18 @@ function route(method: string, path: string, body: any): unknown {
       custom_max: 10000,
       crypto: { gram: 52.68, usdt: 66.56 },
     };
+  if (p === '/themes') {
+    const qq = (q.get('q') || '').toLowerCase();
+    const T: Record<string, [string, string[]]> = {
+      кофе: ['coffee', ['coffee', 'brew', 'bean', 'latte', 'mocha', 'roast', 'crema', 'java', 'barista', 'aroma']],
+      крипта: ['crypto', ['crypto', 'coin', 'chain', 'block', 'token', 'hodl', 'satoshi', 'wallet', 'mint']],
+      космос: ['space', ['space', 'star', 'nova', 'cosmo', 'orbit', 'galaxy', 'comet', 'luna', 'astro']],
+    };
+    const hit = Object.entries(T).find(([k]) => qq.startsWith(k.slice(0, 4)));
+    const tr: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ы: 'y', э: 'e', ю: 'yu', я: 'ya' };
+    const lat = [...qq].map((c) => tr[c] ?? c).join('').replace(/[^a-z]/g, '');
+    return hit ? { theme: hit[1][0], words: hit[1][1] } : { theme: null, words: lat.length >= 3 ? [lat] : [] };
+  }
   if (p === '/ton/wallet') return { address: 'UQAr9YLqnZHf4w7HIJyfujrw32EADu7saljfwv9tuE_01B-d', gram: 12.48, usdt: 0.41, gram_usd: 9.72, usdt_usd: 0.41 };
   if (p === '/ton/orders' && method === 'POST') {
     lastOrder = { q: body.stars, p: 0 };
