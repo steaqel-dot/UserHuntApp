@@ -8,6 +8,7 @@ duplicate checks (docs §2.5).
 from __future__ import annotations
 
 import random
+import re
 import string
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ CONSONANTS = 'bcdfghjklmnprstvzx'
 # softer consonants read better in short names
 NICE_CONSONANTS = 'bdklmnprstvz'
 
-PATTERNS = ('word', 'pronounceable', 'repeat', 'word_number', 'short')
+PATTERNS = ('word', 'pronounceable', 'repeat', 'word_number', 'short', 'theme')
 CHARS = ('letters', 'digits', 'mixed')
 CATEGORIES = ('regular', 'collectible', 'all')
 
@@ -40,6 +41,7 @@ class Spec:
     category: str = 'regular'
     mode: str = 'auto'  # auto | generator
     pattern: str | None = None
+    words: tuple[str, ...] = ()  # «by meaning»: related words the names are built from
 
     @property
     def min_valid_len(self) -> int:
@@ -58,6 +60,7 @@ class Spec:
             category=filters.get('category', 'regular'),
             mode=mode,
             pattern=pattern,
+            words=tuple(filters.get('words') or ()),
         )
 
 
@@ -80,6 +83,8 @@ def spec_problem(spec: Spec) -> str | None:
         return 'invalid filter value'
     if spec.mode == 'generator' and spec.pattern not in PATTERNS:
         return 'invalid pattern'
+    if spec.mode == 'generator' and spec.pattern == 'theme' and not spec.words:
+        return 'no words for this theme'
     return None
 
 
@@ -173,6 +178,53 @@ def _word(rng: random.Random, n: int, contains: str = '') -> str | None:
     return rng.choice(pool) if pool else None
 
 
+THEME_SUFFIXES = ('ly', 'io', 'ify', 'hub', 'ix', 'o', 'er', 'y', 'x', 'go', 'lab', 'zy', 'ex', 'ia', 'on', 'ka', 'ster', 'verse', 'land', 'club', 'pro', 'bot', 'ist')
+THEME_PREFIXES = ('my', 'get', 'the', 'go', 'hey', 'its', 'im', 'top', 'mr', 'neo', 'just', 'real', 'its')
+
+
+def _blend(rng: random.Random, w: str, v: str, n: int) -> str | None:
+    """Two words joined on a shared letter: aroma + mocha -> aromocha, star + rocket -> starocket."""
+    cuts = [(i, j) for i in range(2, len(w)) for j in range(len(v) - 1) if w[i] == v[j] and i + (len(v) - j) == n]
+    if not cuts:
+        return None
+    i, j = rng.choice(cuts)
+    return w[:i] + v[j:]
+
+
+def _theme(rng: random.Random, n: int, words: tuple[str, ...]) -> str | None:
+    """A name of length n bent out of the theme's words: as is, with a suffix or prefix, two words
+    joined or blended on a shared letter, cut short before a vowel ending, or spelled softer.
+    None when no attempt fits the length."""
+    if not words or n <= 0:
+        return None
+    for _ in range(30):
+        w = rng.choice(words)
+        op = rng.choices(range(7), weights=(3, 6, 3, 4, 4, 2, 2))[0]
+        if op == 0:
+            cand = w
+        elif op == 1:
+            cand = w + rng.choice(THEME_SUFFIXES)
+        elif op == 2:
+            cand = rng.choice(THEME_PREFIXES) + w
+        elif op == 3:  # two words: brewbean, moonmint
+            cand = w + rng.choice(words)
+        elif op == 4:
+            cand = _blend(rng, w, rng.choice(words), n) or ''
+        elif op == 5:  # cut after a consonant, end on a vowel sound: coffee -> coffio, crypto -> cryptex
+            tail = rng.choice(('o', 'a', 'y', 'io', 'ia', 'ix', 'ex', 'on', 'ly', 'zy'))
+            k = n - len(tail)
+            if not 4 <= k < len(w) or w[k - 1] in VOWELS:
+                continue
+            cand = w[:k] + tail
+        else:  # a softer spelling: c -> k, s -> z, ph -> f, er -> r
+            cand = rng.choice((w.replace('c', 'k'), w.replace('s', 'z'), w.replace('ph', 'f'), w.replace('er', 'r')))
+            if cand == w:
+                continue
+        if len(cand) == n and cand.isalpha() and not re.search(r'(.)\1\1', cand):
+            return cand
+    return None
+
+
 def _insert(s: str, part: str, rng: random.Random) -> str:
     if not part:
         return s
@@ -193,7 +245,9 @@ def _one(rng: random.Random, spec: Spec) -> str | None:
 
     if spec.mode == 'generator':
         p = spec.pattern
-        if p == 'word':
+        if p == 'theme':
+            body = _theme(rng, n, spec.words) or ''
+        elif p == 'word':
             body = _word(rng, n, spec.contains) or ''
         elif p == 'word_number':
             digits = min(n - 1, rng.choice((1, 1, 2))) if n > 1 else 0

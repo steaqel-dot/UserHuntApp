@@ -19,6 +19,7 @@ DEFAULTS: dict[str, int | list[int]] = {
     'check_price': 3,
     'search_depths': [100, 250, 500, 1000],  # names checked at most by one auto search
     'search_prices': [30, 60, 100, 175],  # price of each depth
+    'theme_price': 149,  # one-time unlock of the «by meaning» generator
 }
 
 

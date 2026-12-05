@@ -224,3 +224,32 @@ async def test_tme_prefilter_only_ever_says_taken():
     assert await t.taken('limited') is None
     assert t.paused and await t.taken('durov') is None  # backs off after a rate limit
     await t.close()
+
+
+def test_themes_find_words_in_russian_and_english():
+    from app.services import themes
+
+    assert themes.related('кофе')[0] == 'coffee' and 'latte' in themes.related('кофе')[1]
+    assert themes.related('Кофейня')[0] == 'coffee'  # a form of the word still finds the theme
+    assert themes.related('котики')[0] == 'cat'
+    key, words = themes.related('space')
+    assert key == 'space' and words[0] == 'space'
+    key, words = themes.related('пельмени')  # no theme: the word itself, transliterated
+    assert key is None and words[0] == 'pelmeni'
+    assert themes.related('!!') == (None, [])
+    for _, words in (themes.related(q) for q in ('крипта', 'music', 'аниме', 'qwerty')):
+        assert all(w.isalpha() and w.islower() and w.isascii() for w in words)
+
+
+def test_theme_generator_builds_names_from_the_words():
+    from app.services import themes
+
+    words = tuple(themes.related('кофе')[1])
+    spec = Spec(length_min=5, length_max=8, mode='generator', pattern='theme', words=words)
+    names = list(itertools.islice(candidates(7, spec), 60))
+    assert len(names) == 60 and len(set(names)) == 60
+    assert all(matches(n, spec) and 5 <= len(n) <= 8 for n in names)
+    # most names visibly carry a piece of a theme word
+    assert sum(any(w[:4] in n for w in words if len(w) >= 4) for n in names) >= 40
+    assert names == list(itertools.islice(candidates(7, spec), 60))  # deterministic, so a job can resume
+    assert spec_problem(Spec(length_min=5, length_max=8, mode='generator', pattern='theme')) == 'no words for this theme'

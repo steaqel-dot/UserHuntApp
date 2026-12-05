@@ -54,6 +54,8 @@ function card(username: string, status: UsernameStatus | null, extra: Partial<Us
   };
 }
 
+const THEME_PRICE = 149;
+
 const me = {
   id: 777,
   first_name: 'Alex',
@@ -62,6 +64,7 @@ const me = {
   language: 'ru' as const,
   balance: 740,
   monitor_slots: 5,
+  theme_unlocked: false,
   monitors_used: 3,
   favorites_count: 4,
   found_total: 7,
@@ -290,7 +293,17 @@ function route(method: string, path: string, body: any): unknown {
     const m = monitors.find((x) => x.username === u);
     return f ?? card(u, m?.last_status ?? (u.length <= 4 ? 'fragment_available' : 'free'), { is_monitored: !!m });
   }
+  if (p === '/search/theme/unlock') {
+    if (!me.theme_unlocked) {
+      if (me.balance < THEME_PRICE) throw new ApiError(402, 'INSUFFICIENT_BALANCE', 'Not enough stars');
+      me.balance -= THEME_PRICE;
+      me.theme_unlocked = true;
+    }
+    return { theme_unlocked: true, balance: me.balance };
+  }
   if (seg[0] === 'search') {
+    if (method === 'POST' && seg.length === 1 && body.pattern === 'theme' && !me.theme_unlocked)
+      throw new ApiError(403, 'THEME_LOCKED', 'Unlock the mode first');
     if (method === 'POST' && seg.length === 1) {
       const id = 'j' + Date.now();
       const job: SearchJob = {
@@ -394,6 +407,7 @@ function route(method: string, path: string, body: any): unknown {
       slots_total: me.monitor_slots,
       free_requests: 30,
       check_price: 3,
+      theme_price: THEME_PRICE,
       search_tiers: TIERS,
       referral_join_bonus: 10,
       referral_purchase_bonus: 15,
@@ -401,6 +415,18 @@ function route(method: string, path: string, body: any): unknown {
       custom_max: 10000,
       crypto: { gram: 52.68, usdt: 66.56 },
     };
+  if (p === '/themes') {
+    const qq = (q.get('q') || '').toLowerCase();
+    const T: Record<string, [string, string[]]> = {
+      кофе: ['coffee', ['coffee', 'brew', 'bean', 'latte', 'mocha', 'roast', 'crema', 'java', 'barista', 'aroma']],
+      крипта: ['crypto', ['crypto', 'coin', 'chain', 'block', 'token', 'hodl', 'satoshi', 'wallet', 'mint']],
+      космос: ['space', ['space', 'star', 'nova', 'cosmo', 'orbit', 'galaxy', 'comet', 'luna', 'astro']],
+    };
+    const hit = Object.entries(T).find(([k]) => qq.startsWith(k.slice(0, 4)));
+    const tr: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ы: 'y', э: 'e', ю: 'yu', я: 'ya' };
+    const lat = [...qq].map((c) => tr[c] ?? c).join('').replace(/[^a-z]/g, '');
+    return hit ? { theme: hit[1][0], words: hit[1][1] } : { theme: null, words: lat.length >= 3 ? [lat] : [] };
+  }
   if (p === '/ton/wallet') return { address: 'UQAr9YLqnZHf4w7HIJyfujrw32EADu7saljfwv9tuE_01B-d', gram: 12.48, usdt: 0.41, gram_usd: 9.72, usdt_usd: 0.41 };
   if (p === '/ton/orders' && method === 'POST') {
     lastOrder = { q: body.stars, p: 0 };
@@ -520,6 +546,7 @@ function route(method: string, path: string, body: any): unknown {
           referral_purchase_bonus: 15,
           search_target_default: 5,
           check_price: 3,
+          theme_price: THEME_PRICE,
           search_tiers: TIERS,
         };
   if (p === '/admin/sessions/login') return { flow_id: 'demo', next: 'code', phone_masked: '+799•••••' + String(body.phone).slice(-3) };

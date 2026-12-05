@@ -28,6 +28,7 @@ import type {
   SupportThread,
   TonWallet,
   OrdersSummary,
+  ThemeWords,
 } from './types';
 
 export const qk = {
@@ -227,6 +228,27 @@ export const useOrder = (id: string | null) =>
   });
 
 export const useOrders = () => useQuery({ queryKey: qk.orders, queryFn: () => api<Page<Order>>('/orders?limit=100') });
+
+/** Words the «by meaning» generator would use for a theme. */
+/** Unlocks the premium «by meaning» generator for good; paid once from the balance. */
+export function useUnlockTheme() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ theme_unlocked: boolean; balance: number }>('/search/theme/unlock', { method: 'POST', body: {} }),
+    onSettled: () => {
+      for (const k of [qk.me, qk.ledger]) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+export const useThemeWords = (q: string) =>
+  useQuery({
+    queryKey: ['themes', q],
+    queryFn: () => api<ThemeWords>(`/themes?q=${encodeURIComponent(q)}`),
+    enabled: q.trim().length >= 2,
+    staleTime: 600_000,
+    placeholderData: (prev) => prev,
+  });
 
 export const useOrdersSummary = () => useQuery({ queryKey: [...qk.orders, 'summary'], queryFn: () => api<OrdersSummary>('/orders/summary') });
 
