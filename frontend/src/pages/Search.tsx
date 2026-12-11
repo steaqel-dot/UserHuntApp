@@ -138,6 +138,11 @@ export default function Search() {
         nav('/shop');
         return;
       }
+      if (e instanceof ApiError && e.code === 'SEARCH_SPACE_SMALL') {
+        // the filters hold fewer names than this mode checks: switch to the largest mode that fits
+        const fit = modes.findIndex((m) => m.tier.depth === (e.details as { depth?: number })?.depth);
+        if (fit >= 0) setMode(fit);
+      }
       if (e instanceof ApiError && e.code === 'ACTIVE_SEARCH_EXISTS' && (e.details as { job_id?: string })?.job_id) {
         nav(`/search/${(e.details as { job_id: string }).job_id}`);
         return;

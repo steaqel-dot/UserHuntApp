@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import random
@@ -18,7 +19,7 @@ from app.db.session import get_db
 from app.errors import AppError
 from app.redis import QUEUE_SLOW, get_redis
 from app.services import billing, records, settings_store, themes
-from app.services.generator import Spec, spec_problem
+from app.services.generator import Spec, capacity, spec_problem
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -105,13 +106,26 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
     price = settings_store.search_price(conf, depth)
     if price is None:
         raise AppError('VALIDATION', 'Unknown search depth', status=422, details={'depths': [t['depth'] for t in tiers]})
+    seed = random.SystemRandom().randrange(1, 2**62)
+    # Narrow filters can hold fewer names than the chosen depth: say so before charging for checks
+    # that could never happen. The cheapest tier is always allowed; what is left unchecked is refunded.
+    room = await asyncio.to_thread(capacity, seed, spec, depth)
+    smallest = min(t['depth'] for t in tiers)
+    if room < depth and depth > smallest:
+        fit = [t['depth'] for t in tiers if t['depth'] <= room]
+        raise AppError(
+            'SEARCH_SPACE_SMALL',
+            f'Only about {room} names fit these filters',
+            status=422,
+            details={'available': room, 'depth': max(fit) if fit else smallest},
+        )
     job = SearchJob(
         id=uuid.uuid4(),
         user_id=u.id,
         mode=body.mode,
         pattern=body.pattern if body.mode == 'generator' else None,
         filters=filters,
-        seed=random.SystemRandom().randrange(1, 2**62),
+        seed=seed,
         status=JobStatus.queued,
         target=body.target,
         max_checks=depth,

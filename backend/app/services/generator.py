@@ -295,6 +295,19 @@ def candidates(seed: int, spec: Spec, max_stale: int = 4000) -> Iterator[str]:
         yield u
 
 
+def capacity(seed: int, spec: Spec, limit: int) -> int:
+    """How many names the stream of this seed really holds, counted up to `limit`.
+
+    Narrow filters (a long prefix, «by meaning» on a short word list) can run out long before a
+    deep search tier: this lets the API say so before anything is charged."""
+    n = 0
+    for _ in candidates(seed, spec):
+        n += 1
+        if n >= limit:
+            break
+    return n
+
+
 def resume(seed: int, spec: Spec, cursor: int) -> Iterator[str]:
     """Stream positioned right after the first `cursor` candidates."""
     it = candidates(seed, spec)

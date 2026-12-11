@@ -67,7 +67,8 @@ export function useErrorText() {
   return (e: unknown) => {
     if (e instanceof ApiError) {
       const key = `err.${e.code}` as TKey;
-      const translated = t(key, { bot: BOT_USERNAME });
+      const details = e.details && typeof e.details === 'object' ? (e.details as Record<string, string | number>) : {};
+      const translated = t(key, { ...details, bot: BOT_USERNAME });
       if (translated !== key) return translated;
       return e.message || t('err.generic');
     }
