@@ -88,7 +88,7 @@ async def manual_check(ctx, username: str) -> dict:
 
 # ---------------------------------------------------------------- search jobs
 SKIP_KNOWN = {UStatus.taken, UStatus.invalid, UStatus.fragment_sold}
-SKIP_KNOWN_FOR = timedelta(days=3)
+SKIP_KNOWN_FOR = timedelta(days=30)  # taken names almost never come back; monitoring is there for those that do
 
 
 def is_found(status: str, category: str) -> bool:

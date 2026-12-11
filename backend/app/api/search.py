@@ -18,7 +18,7 @@ from app.db.models import Check, JobStatus, LedgerReason, SearchJob, SearchResul
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import QUEUE_SLOW, get_redis
-from app.services import billing, records, settings_store, themes
+from app.services import billing, learning, records, settings_store, themes
 from app.services.generator import Spec, capacity, spec_problem
 
 log = logging.getLogger(__name__)
@@ -106,6 +106,11 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
     price = settings_store.search_price(conf, depth)
     if price is None:
         raise AppError('VALIDATION', 'Unknown search depth', status=422, details={'depths': [t['depth'] for t in tiers]})
+    # lengths and shapes that turned out free more often in past checks are drawn more often
+    learned = await learning.bias(db, await get_redis(), filters, body.mode, body.pattern)
+    if learned:
+        filters['bias'] = learned
+        spec = Spec.from_filters(filters, body.mode, body.pattern)
     seed = random.SystemRandom().randrange(1, 2**62)
     # Narrow filters can hold fewer names than the chosen depth: say so before charging for checks
     # that could never happen. The cheapest tier is always allowed; what is left unchecked is refunded.
