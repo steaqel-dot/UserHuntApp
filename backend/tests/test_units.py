@@ -279,7 +279,8 @@ def test_learning_weights_follow_free_rates_and_keep_every_length():
     w = dict(b['len'])
     assert w[8] > w[6] and all(v >= 0.25 / 4 for v in w.values())  # longer pays off, short ones still drawn
     assert abs(sum(w.values()) - 1) < 0.01
-    assert 0.5 <= b['pron'] <= 0.85
+    arms = dict(b['arms'])  # Thompson sampling over strategies, each keeps an exploration floor
+    assert set(arms) == {'pron', 'rand'} and abs(sum(arms.values()) - 1) < 0.01 and min(arms.values()) >= 0.2 / 2
     # nothing to learn from: no bias at all
     assert learning.bias_for(learning.compute([]), {'length_min': 5, 'length_max': 8}, 'auto', None) is None
     assert learning.bias_for(data, {'length_min': 5, 'length_max': 8}, 'generator', 'theme') is None

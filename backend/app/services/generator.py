@@ -13,9 +13,10 @@ import string
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 
 from app.services import validation
-from app.services.words import words_by_len
+from app.services.words import all_words, words_by_len
 
 LETTERS = string.ascii_lowercase
 DIGITS = string.digits
@@ -45,6 +46,11 @@ class Spec:
     # learned from past checks (services/learning.py), fixed per job so a resumed job replays the same stream
     len_weights: tuple[tuple[int, float], ...] = ()  # how often each total length is drawn
     pron: float | None = None  # auto letters: share of pronounceable names (0.6 when not learned)
+    # Search Engine 2.0, also fixed per job: strategy weights for auto letters (pron / rand / mut),
+    # recently found free names that mutations start from, and listed Fragment lots checked first
+    arms: tuple[tuple[str, float], ...] = ()
+    seeds: tuple[str, ...] = ()
+    lots: tuple[str, ...] = ()
 
     @property
     def min_valid_len(self) -> int:
@@ -67,6 +73,9 @@ class Spec:
             words=tuple(filters.get('words') or ()),
             len_weights=tuple((int(n), float(w)) for n, w in bias.get('len') or ()),
             pron=float(bias['pron']) if bias.get('pron') is not None else None,
+            arms=tuple((str(a), float(w)) for a, w in bias.get('arms') or ()),
+            seeds=tuple(bias.get('seeds') or ()),
+            lots=tuple(filters.get('lots') or ()),
         )
 
 
@@ -231,6 +240,80 @@ def _theme(rng: random.Random, n: int, words: tuple[str, ...]) -> str | None:
     return None
 
 
+# ---------- mutations (Search Engine 2.0) ----------
+_SIMILAR = {
+    'b': 'pv', 'p': 'b', 'v': 'bw', 'w': 'v', 'd': 't', 't': 'd', 'g': 'k', 'k': 'cg', 'c': 'k', 'z': 's', 's': 'zc',
+    'm': 'n', 'n': 'm', 'l': 'r', 'r': 'l', 'f': 'v', 'x': 'ks', 'q': 'k', 'j': 'g', 'h': 'x', 'y': 'i',
+}  # fmt: skip
+
+
+def mutate(rng: random.Random, seed: str, n: int) -> str:
+    """A close relative of a name that was free recently: one or two small edits (another vowel,
+    a similar-sounding consonant, two letters swapped, a doubled letter), fitted to length n."""
+    s = ''.join(c for c in seed if c in LETTERS)
+    if len(s) > n:
+        s = s[:n]
+    elif len(s) < n:
+        s += _pronounceable(rng, n - len(s), start_vowel=bool(s) and s[-1] not in VOWELS)
+    if n < 2:
+        return s
+    chars = list(s)
+    for _ in range(rng.choice((1, 1, 2))):
+        i = rng.randrange(n)
+        op = rng.randrange(4)
+        if op == 0 and chars[i] in VOWELS:
+            chars[i] = rng.choice(VOWELS.replace(chars[i], ''))
+        elif op == 1 and chars[i] in _SIMILAR:
+            chars[i] = rng.choice(_SIMILAR[chars[i]])
+        elif op == 2 and i + 1 < n:
+            chars[i], chars[i + 1] = chars[i + 1], chars[i]
+        elif i > 0:
+            chars[i] = chars[i - 1]
+        else:
+            chars[i] = rng.choice(NICE_CONSONANTS if chars[i] not in VOWELS else VOWELS)
+    return ''.join(chars)
+
+
+def _is_close(u: str, seed: str) -> bool:
+    if abs(len(u) - len(seed)) > 2:
+        return False
+    k = min(len(u), len(seed))
+    return sum(a != b for a, b in zip(u[:k], seed[:k], strict=False)) <= 2
+
+
+def arm_of(u: str, spec: Spec) -> str | None:
+    """Which auto-letters strategy most likely produced `u` (for learning which one pays off).
+    An approximation: names close to a seed count as mutations."""
+    if spec.mode != 'auto' or spec.chars != 'letters' or not spec.arms:
+        return None
+    body = u[len(spec.starts_with) : len(u) - len(spec.ends_with) if spec.ends_with else None]
+    if spec.seeds and any(_is_close(body, sd) for sd in spec.seeds):
+        return 'mut'
+    alt = len(body) > 1 and all((a in VOWELS) != (b in VOWELS) for a, b in pairwise(body))
+    return 'pron' if alt else 'rand'
+
+
+def fits_pattern(u: str, spec: Spec) -> bool:
+    """For lots taken from the Fragment index: does the name look like what the chosen generator
+    pattern would make? Auto search takes every lot that matches the filters."""
+    if spec.mode != 'generator':
+        return True
+    p = spec.pattern
+    core = u[len(spec.starts_with) : len(u) - len(spec.ends_with) if spec.ends_with else None]
+    if p == 'theme':
+        return any(w[:4] in u for w in spec.words if len(w) >= 4) or any(w in u for w in spec.words)
+    if p == 'word':
+        return core.isalpha() and core in all_words()
+    if p == 'word_number':
+        stem = core.rstrip(DIGITS)
+        return stem != core and stem.isalpha()
+    if p == 'repeat':
+        return len(set(core)) <= max(2, len(core) // 2)
+    if p == 'short':
+        return len(u) == max(spec.length_min, spec.min_valid_len)
+    return core.isalpha() and all((a in VOWELS) != (b in VOWELS) for a, b in pairwise(core))
+
+
 def _insert(s: str, part: str, rng: random.Random) -> str:
     if not part:
         return s
@@ -265,7 +348,15 @@ def _one(rng: random.Random, spec: Spec) -> str | None:
         else:  # pronounceable / short
             body = _pronounceable(rng, n, start_vowel=False if not pre else None)
     else:
-        if spec.chars == 'letters':
+        if spec.chars == 'letters' and spec.arms:
+            arm = rng.choices([a for a, _ in spec.arms], [w for _, w in spec.arms])[0]
+            if arm == 'mut' and spec.seeds:
+                body = mutate(rng, rng.choice(spec.seeds), n)
+            elif arm == 'rand':
+                body = _random_letters(rng, n)
+            else:
+                body = _pronounceable(rng, n)
+        elif spec.chars == 'letters':
             body = _pronounceable(rng, n) if rng.random() < (0.6 if spec.pron is None else spec.pron) else _random_letters(rng, n)
         elif spec.chars == 'digits':
             d = min(n - 1, rng.choice((1, 2, 2, 3))) if n > 1 else 0
@@ -288,10 +379,15 @@ def _one(rng: random.Random, spec: Spec) -> str | None:
 def candidates(seed: int, spec: Spec, max_stale: int = 4000) -> Iterator[str]:
     """Infinite-ish deterministic stream of unique candidates matching `spec`.
 
+    Listed Fragment lots frozen into the job (spec.lots) come first, then generated names.
     Stops when `max_stale` consecutive attempts produce nothing new (search space exhausted).
     """
     rng = random.Random(seed)
     seen: set[str] = set()
+    for u in spec.lots:
+        if u not in seen and matches(u, spec) and fits_pattern(u, spec):
+            seen.add(u)
+            yield u
     stale = 0
     while stale < max_stale:
         u = _one(rng, spec)

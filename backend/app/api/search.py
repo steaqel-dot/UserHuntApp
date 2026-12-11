@@ -14,11 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import idem_key, job_dict, now, page, page_params
 from app.auth.deps import active_user
+from app.config import get_settings
 from app.db.models import Check, JobStatus, LedgerReason, SearchJob, SearchResult, User
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import QUEUE_SLOW, get_redis
-from app.services import billing, learning, records, settings_store, themes
+from app.services import billing, learning, lot_index, records, settings_store, themes
+from app.services.fragment import FragmentClient
 from app.services.generator import Spec, capacity, spec_problem
 
 log = logging.getLogger(__name__)
@@ -106,6 +108,13 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
     price = settings_store.search_price(conf, depth)
     if price is None:
         raise AppError('VALIDATION', 'Unknown search depth', status=422, details={'depths': [t['depth'] for t in tiers]})
+    # Fragment names: lots that can be bought now (from the lot index) are frozen into the job and
+    # checked first, on Fragment only
+    if filters['category'] != 'regular':
+        lots = await _index_lots(db, spec, filters, depth)
+        if lots:
+            filters['lots'] = lots
+            spec = Spec.from_filters(filters, body.mode, body.pattern)
     # lengths and shapes that turned out free more often in past checks are drawn more often
     learned = await learning.bias(db, await get_redis(), filters, body.mode, body.pattern)
     if learned:
@@ -147,6 +156,45 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
     except Exception:  # noqa: BLE001 — the checker's maintenance loop picks up queued jobs anyway
         log.exception('enqueue of search %s failed; will be picked up by maintenance', job.id)
     return job_dict(job)
+
+
+async def _index_lots(db: AsyncSession, spec: Spec, filters: dict, depth: int) -> list[str]:
+    s = get_settings()
+    if s.fragment_index_minutes <= 0:
+        return []
+    query = filters.get('starts_with') or filters.get('contains') or filters.get('ends_with') or ''
+    if len(query) >= 2:
+        # Fragment's own search for this text, once, so narrow filters find their lots too
+        client = FragmentClient()
+        try:
+            await asyncio.wait_for(lot_index.refresh(client, query), timeout=12)
+        except Exception:  # noqa: BLE001 — the index is a hint; the search works without it
+            log.warning('fragment query %r for a new search failed', query, exc_info=True)
+        finally:
+            await client.close()
+    try:
+        return await lot_index.lots_for(db, spec, min(depth, 1000))
+    except Exception:  # noqa: BLE001
+        log.exception('fragment lot index unavailable')
+        return []
+
+
+async def _eta(job: SearchJob) -> int | None:
+    """Upper estimate of the seconds left until the paid depth is checked: names left × the share
+    that needs an account, at this search's fair share of the accounts' current pace."""
+    if job.status not in (JobStatus.queued, JobStatus.running) or (job.waiting_until and job.waiting_until > now()):
+        return None
+    try:
+        st = json.loads(await (await get_redis()).get('checker:stats') or '{}')
+    except Exception:  # noqa: BLE001
+        return None
+    per_hour = st.get('capacity_per_hour') or 0
+    if not per_hour:
+        return None
+    share = st.get('mtproto_share') or 0.5
+    flows = max(1, (st.get('queue') or {}).get('search_flows', 0))
+    left = max(0, job.max_checks - job.checked)
+    return int(left * share / (per_hour / flows) * 3600)
 
 
 PREVIEW_N = 3
@@ -202,7 +250,7 @@ async def get_search(job_id: str, u: User = Depends(active_user), db: AsyncSessi
             recent = [{'username': n, 'status': s} for n, s in (json.loads(x) for x in raw)]
         except Exception:  # noqa: BLE001 — the scanner is cosmetic
             recent = []
-    return job_dict(job, await records.cards(db, u.id, names, checks), recent)
+    return {**job_dict(job, await records.cards(db, u.id, names, checks), recent), 'eta_seconds': await _eta(job)}
 
 
 @router.post('/search/{job_id}/stop')

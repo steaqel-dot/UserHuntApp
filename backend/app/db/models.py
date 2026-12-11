@@ -174,6 +174,9 @@ class SearchJob(Base):
     seed: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[JobStatus] = mapped_column(_enum(JobStatus, 'job_status'), default=JobStatus.queued)
     cursor: Mapped[int] = mapped_column(Integer, default=0)  # candidates consumed from the deterministic stream
+    # names of the block starting at `cursor` already handled (bit i = stream position cursor+i):
+    # the checker ranks each block and checks its best names first, so a pause can stop mid-block
+    done_mask: Mapped[int] = mapped_column(BigInteger, default=0, server_default='0')
     checked: Mapped[int] = mapped_column(Integer, default=0)  # real Telegram/Fragment checks done
     found: Mapped[int] = mapped_column(Integer, default=0)
     target: Mapped[int] = mapped_column(Integer)
@@ -219,6 +222,21 @@ class UsernameState(Base):
     checked_at: Mapped[datetime] = mapped_column(TS)
 
     __table_args__ = (Index('ix_usernames_last_check_id', 'last_check_id'),)
+
+
+class FragmentLot(Base):
+    """Lots seen on Fragment's public listing pages (the lot index of Search Engine 2.0).
+    A hint only: every lot is looked up on its own page before a user is shown it."""
+
+    __tablename__ = 'fragment_lots'
+
+    username: Mapped[str] = mapped_column(String(32), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16))  # available | auction | for_sale
+    price_ton: Mapped[str | None] = mapped_column(String(32))
+    ends_at: Mapped[str | None] = mapped_column(String(40))
+    seen_at: Mapped[datetime] = mapped_column(TS)
+
+    __table_args__ = (Index('ix_fragment_lots_seen_at', 'seen_at'),)
 
 
 class SearchResult(Base):

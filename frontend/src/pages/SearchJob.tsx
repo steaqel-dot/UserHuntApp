@@ -24,6 +24,14 @@ const HOLD_MS = 650; // how long a landed name stays still before spinning again
 
 type Checked = Job['recent'][number];
 
+/** "≈ 25 мин" / "≈ 3 ч" — an upper estimate, so it is rounded up. */
+function etaText(sec: number, lang: string) {
+  const ru = lang === 'ru';
+  if (sec < 3600) return `${Math.max(1, Math.ceil(sec / 60))} ${ru ? 'мин' : 'min'}`;
+  const h = Math.ceil(sec / 3600);
+  return `${h} ${ru ? 'ч' : 'h'}`;
+}
+
 function useElapsed(from: string, on: boolean) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -218,6 +226,11 @@ export default function SearchJob() {
             <Notice kind="warn">
               {t(j.waiting_reason === 'flood' ? 'job.waiting' : 'job.waitingService', { time: clockTime(j.waiting_until, lang) })}
             </Notice>
+          )}
+          {!j.waiting_until && j.eta_seconds != null && j.eta_seconds > 0 && (
+            <div className="hint" style={{ textAlign: 'center' }}>
+              {t('job.eta', { time: etaText(j.eta_seconds, lang) })}
+            </div>
           )}
         </>
       ) : (

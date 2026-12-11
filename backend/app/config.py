@@ -54,7 +54,12 @@ class Settings(BaseSettings):
     # --- checker tuning (see docs/ARCHITECTURE.md §3) ---
     session_min_interval: float = 4.0  # seconds between two calls on one MTProto session
     session_daily_cap: int = 400  # checks per session per day
+    # spreading the daily cap: a session spends at most this many checks at once, then refills at
+    # cap/24h (0 = off: the whole cap can go in one burst, as before Search Engine 2.0)
+    session_burst: int = 100
     search_parallel: int = 6  # names one auto search checks at the same time
+    search_hold_hours: int = 24  # a name a search found free is not handed to other users for this long
+    fragment_index_minutes: int = 30  # how often the Fragment lot index is refreshed (0 = off)
     check_cache_ttl: int = 60
     fragment_cache_ttl: int = 600
     fragment_timeout: float = 10.0

@@ -624,7 +624,7 @@ async def test_search_prefilter_skips_account_calls(http, checker_env):
                 'chars': 'letters',
                 'category': 'regular',
             },
-            'target': 3,
+            'target': 20,  # deep enough that ranking reaches both lengths
             'depth': 250,
         }
         job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
@@ -633,7 +633,7 @@ async def test_search_prefilter_skips_account_calls(http, checker_env):
     finally:
         w.S.checker.tme = None
     st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
-    assert st['status'] == 'done' and st['found'] == 3, {k: st[k] for k in ('status', 'found', 'checked', 'max_checks', 'error', 'waiting_reason')}
+    assert st['status'] == 'done' and st['found'] == 20, {k: st[k] for k in ('status', 'found', 'checked', 'max_checks', 'error', 'waiting_reason')}
     assert all(len(c['username']) % 2 == 1 and c['status'] == 'free' for c in st['results'])
     called = client.calls[before:]
     assert FakeTme.hits and not set(FakeTme.hits) & set(called)
