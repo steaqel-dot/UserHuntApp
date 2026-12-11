@@ -42,6 +42,9 @@ class Spec:
     mode: str = 'auto'  # auto | generator
     pattern: str | None = None
     words: tuple[str, ...] = ()  # «by meaning»: related words the names are built from
+    # learned from past checks (services/learning.py), fixed per job so a resumed job replays the same stream
+    len_weights: tuple[tuple[int, float], ...] = ()  # how often each total length is drawn
+    pron: float | None = None  # auto letters: share of pronounceable names (0.6 when not learned)
 
     @property
     def min_valid_len(self) -> int:
@@ -49,6 +52,7 @@ class Spec:
 
     @classmethod
     def from_filters(cls, filters: dict, mode: str, pattern: str | None) -> Spec:
+        bias = filters.get('bias') or {}
         return cls(
             length_min=int(filters['length_min']),
             length_max=int(filters['length_max']),
@@ -61,6 +65,8 @@ class Spec:
             mode=mode,
             pattern=pattern,
             words=tuple(filters.get('words') or ()),
+            len_weights=tuple((int(n), float(w)) for n, w in bias.get('len') or ()),
+            pron=float(bias['pron']) if bias.get('pron') is not None else None,
         )
 
 
@@ -237,7 +243,9 @@ def _one(rng: random.Random, spec: Spec) -> str | None:
     hi = spec.length_max
     if spec.pattern == 'short' and spec.mode == 'generator':
         hi = lo
-    total = rng.randint(lo, hi)
+    lens = [(n, w) for n, w in spec.len_weights if lo <= n <= hi and w > 0]
+    # without learned weights the draw is exactly the original one, so older jobs resume unchanged
+    total = rng.choices([n for n, _ in lens], [w for _, w in lens])[0] if lens else rng.randint(lo, hi)
     pre, suf = spec.starts_with, spec.ends_with
     n = total - len(pre) - len(suf)
     if n < 0:
@@ -258,7 +266,7 @@ def _one(rng: random.Random, spec: Spec) -> str | None:
             body = _pronounceable(rng, n, start_vowel=False if not pre else None)
     else:
         if spec.chars == 'letters':
-            body = _pronounceable(rng, n) if rng.random() < 0.6 else _random_letters(rng, n)
+            body = _pronounceable(rng, n) if rng.random() < (0.6 if spec.pron is None else spec.pron) else _random_letters(rng, n)
         elif spec.chars == 'digits':
             d = min(n - 1, rng.choice((1, 2, 2, 3))) if n > 1 else 0
             if pre and n >= 1 and d == n - 1 and n > 1:

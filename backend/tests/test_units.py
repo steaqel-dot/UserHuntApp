@@ -262,3 +262,29 @@ def test_theme_generator_builds_names_from_the_words():
     assert sum(any(w[:4] in n for w in words if len(w) >= 4) for n in names) >= 40
     assert names == list(itertools.islice(candidates(7, spec), 60))  # deterministic, so a job can resume
     assert spec_problem(Spec(length_min=5, length_max=8, mode='generator', pattern='theme')) == 'no words for this theme'
+
+
+def test_learning_weights_follow_free_rates_and_keep_every_length():
+    import itertools
+    from collections import Counter
+
+    from app.services import learning
+    from app.services.generator import Spec, candidates
+
+    rows = [('tak' + 'a' * 3, False)] * 300 + [('fre' + 'b' * 5, True)] * 200 + [('fre' + 'c' * 5, False)] * 100
+    rows += [('kavomi', True)] * 50 + [('kavomi', False)] * 150 + [('xqzvtr', True)] * 20 + [('xqzvtr', False)] * 180
+    data = learning.compute(rows)
+    assert data['len_letters']['6'] == [70, 700] and data['len_letters']['8'] == [200, 300]
+    b = learning.bias_for(data, {'length_min': 5, 'length_max': 8, 'chars': 'letters', 'category': 'regular'}, 'auto', None)
+    w = dict(b['len'])
+    assert w[8] > w[6] and all(v >= 0.25 / 4 for v in w.values())  # longer pays off, short ones still drawn
+    assert abs(sum(w.values()) - 1) < 0.01
+    assert 0.5 <= b['pron'] <= 0.85
+    # nothing to learn from: no bias at all
+    assert learning.bias_for(learning.compute([]), {'length_min': 5, 'length_max': 8}, 'auto', None) is None
+    assert learning.bias_for(data, {'length_min': 5, 'length_max': 8}, 'generator', 'theme') is None
+    assert learning.bias_for(data, {'length_min': 4, 'length_max': 6, 'category': 'collectible'}, 'auto', None) is None
+
+    spec = Spec.from_filters({'length_min': 5, 'length_max': 8, 'bias': b}, 'auto', None)
+    lens = Counter(len(u) for u in itertools.islice(candidates(5, spec), 2000))
+    assert lens[8] > lens[6] and lens[5] > 0

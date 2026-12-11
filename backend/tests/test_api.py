@@ -1133,3 +1133,33 @@ async def test_check_log_keeps_90_days_and_what_is_still_in_use(http):
         assert await db.get(UsernameState, 'keptstate') is not None
         assert (await db.execute(select(func.count()).where(SearchResult.job_id == job.id))).scalar_one() == 1
     assert await prune_checks(0) == 0  # 0 keeps everything
+
+
+async def test_search_learns_lengths_from_past_checks(http, checker_env):
+    from datetime import UTC, datetime
+
+    from app.db.models import Check, UsernameState, UStatus
+    from app.services import learning
+
+    now = datetime.now(UTC)
+    async with sessionmaker()() as db:
+        names = [('takn' + chr(97 + i // 26) + chr(97 + i % 26), UStatus.taken) for i in range(150)]
+        names += [('freenm' + chr(97 + i // 26) + chr(97 + i % 26), UStatus.free) for i in range(150)]
+        for u, st in names:
+            c = Check(username=u, status=st, source='mtproto', checked_at=now)
+            db.add(c)
+            await db.flush()
+            db.add(UsernameState(username=u, last_status=st, last_check_id=c.id, checked_at=now))
+        await db.commit()
+    await (await _redis()).delete(learning.CACHE_KEY)
+
+    uid = 4030
+    await me(http, uid)
+    await _set_balance(uid, 100)
+    body = {'mode': 'auto', 'filters': {'length_min': 6, 'length_max': 8, 'chars': 'letters', 'category': 'regular'}, 'target': 3}
+    job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
+    w = dict(job['filters']['bias']['len'])
+    assert w[8] > w[6]  # 8-letter names were free, 6-letter ones taken
+    await checker_env['w']._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:learn')
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    assert st['status'] == 'done' and st['checked'] > 0
