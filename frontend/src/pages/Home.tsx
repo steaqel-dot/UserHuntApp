@@ -89,7 +89,7 @@ export default function Home() {
       </div>
 
       <UsernameCheckForm onSubmit={quick.run} pending={quick.pending} />
-      <Button block onClick={() => nav('/search?tab=auto')}>
+      <Button block onClick={() => nav('/search?tab=generator')}>
         <ISearch size={18} /> {t('home.find')}
       </Button>
 

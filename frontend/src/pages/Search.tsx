@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, newIdempotencyKey } from '../api/client';
 import { useCreateSearch, useMe, useShop, useThemeWords, useUnlockTheme } from '../api/hooks';
-import type { CharKind, GeneratorPattern, SearchFilters } from '../api/types';
+import type { GeneratorPattern, SearchFilters } from '../api/types';
 import { IHistory } from '../components/Icons';
 import { UsernameCheckForm } from '../components/UsernameInput';
-import { Seg, Switch, useErrorText, useToast } from '../components/ui';
+import { Seg, useErrorText, useToast } from '../components/ui';
 import { useT, type TKey } from '../i18n';
 import { confirmDialog, haptic } from '../lib/telegram';
 import { useQuickCheck } from '../lib/useQuickCheck';
 
-type Tab = 'auto' | 'manual' | 'generator';
+type Tab = 'manual' | 'generator';
 const BUBBLES = ['velum', 'nyxon', 'kairo', 'lumio', 'orbax'];
 const MODE_TARGETS = [3, 5, 10, 20];
 const MODE_ICON = ['⚡', '🎯', '🔥', '🚀'];
@@ -48,7 +48,8 @@ export default function Search() {
   const { t } = useT();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as Tab) || 'auto';
+  // Auto search was removed: old links (?tab=auto, «repeat» of an old auto search) open the generator.
+  const tab: Tab = params.get('tab') === 'manual' ? 'manual' : 'generator';
   const setTab = (v: Tab) => setParams({ tab: v }, { replace: true });
 
   const [f, setF] = useState<SearchFilters>(DEFAULT_FILTERS);
@@ -121,9 +122,9 @@ export default function Search() {
       const job = await create.mutateAsync({
         key: keyRef.current,
         body: {
-          mode: tab === 'generator' ? 'generator' : 'auto',
+          mode: 'generator',
           filters: f,
-          pattern: tab === 'generator' ? pattern : undefined,
+          pattern,
           theme: byTheme ? theme.trim() : undefined,
           target: findN,
           depth: tier?.depth,
@@ -253,7 +254,6 @@ export default function Search() {
         value={tab}
         onChange={setTab}
         options={[
-          { v: 'auto', l: t('search.tab.auto') },
           { v: 'generator', l: t('search.tab.generator') },
           { v: 'manual', l: t('search.tab.manual') },
         ]}
@@ -264,48 +264,6 @@ export default function Search() {
           <div style={{ fontWeight: 700 }}>{t('search.manualTitle')}</div>
           <p className="hint">{t('search.manualHint', { p: shop.data?.check_price ?? 3 })}</p>
           <UsernameCheckForm onSubmit={quick.run} pending={quick.pending} autoFocus />
-        </div>
-      )}
-
-      {tab === 'auto' && (
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {categoryBlock}
-          {lengthBlock}
-          <div className="field">
-            <span className="label">{t('search.chars')}</span>
-            <div className="chips">
-              {(['letters', 'digits', 'mixed'] as CharKind[]).map((c) => (
-                <button key={c} className={`chip ${f.chars === c ? 'on' : ''}`} onClick={() => (haptic.select(), set('chars', c))}>
-                  {t(`search.chars.${c}` as TKey)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <Switch label={t('search.underscore')} checked={f.allow_underscore} onChange={(v) => set('allow_underscore', v)} />
-          <div className="row-gap">
-            <div className="field">
-              <label>{t('search.startsWith')}</label>
-              <input
-                className={`input ${startIssue ? 'invalid' : ''}`}
-                value={f.starts_with}
-                onChange={(e) => set('starts_with', clean(e.target.value))}
-                placeholder="a"
-                autoCapitalize="none"
-              />
-            </div>
-            <div className="field">
-              <label>{t('search.endsWith')}</label>
-              <input
-                className="input"
-                value={f.ends_with}
-                onChange={(e) => set('ends_with', clean(e.target.value))}
-                placeholder="x"
-                autoCapitalize="none"
-              />
-            </div>
-          </div>
-          {startIssue && <div className="hint error">{t('search.invalid.start')}</div>}
-          {lengthIssue && <div className="hint error">{t('search.invalid.long')}</div>}
         </div>
       )}
 
@@ -500,12 +458,12 @@ export default function Search() {
           ) : (
             <button
               type="button"
-              className={`go-btn ${tab === 'generator' ? 'violet' : 'blue'}`}
+              className={'go-btn violet'}
               disabled={lengthIssue || startIssue || themeIssue || !tier || create.isPending}
               onClick={start}
             >
               <span>
-                {t(tab === 'generator' ? 'search.goGen' : 'search.goAuto')}
+                {t('search.goGen')}
                 <small>{t('search.refundShort')}</small>
               </span>
               <em>{create.isPending ? <span className="spinner" /> : t('common.stars', { n: tier?.price ?? '…' })}</em>
