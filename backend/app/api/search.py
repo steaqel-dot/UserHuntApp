@@ -19,7 +19,7 @@ from app.db.models import Check, JobStatus, LedgerReason, SearchJob, SearchResul
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import QUEUE_SLOW, get_redis
-from app.services import billing, learning, lot_index, records, settings_store, themes
+from app.services import billing, learning, lot_index, records, settings_store, stock, themes
 from app.services.fragment import FragmentClient
 from app.services.generator import Spec, capacity, spec_problem
 
@@ -82,6 +82,7 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
         return job_dict(existing)
 
     filters = body.filters.model_dump()
+    filters['gen'] = 2  # generator v2 (more words, names, syllables); older jobs keep their own version
     if body.mode == 'generator' and body.pattern == 'theme':
         if not u.theme_unlocked:
             raise AppError('THEME_LOCKED', 'The «by meaning» generator is a premium mode: unlock it first', status=403)
@@ -114,6 +115,16 @@ async def create_search(body: CreateSearch, key: str = Depends(idem_key), u: Use
         lots = await _index_lots(db, spec, filters, depth)
         if lots:
             filters['lots'] = lots
+            spec = Spec.from_filters(filters, body.mode, body.pattern)
+    # the free-name stock: names found free in idle time that match these filters are re-checked first
+    if filters['category'] != 'collectible' and get_settings().warm_target > 0:
+        try:
+            warm = await stock.take(db, await get_redis(), spec, u.id, min(depth, body.target * 3))
+        except Exception:  # noqa: BLE001 — the stock only speeds things up
+            log.exception('free-name stock unavailable')
+            warm = []
+        if warm:
+            filters['warm'] = warm
             spec = Spec.from_filters(filters, body.mode, body.pattern)
     # lengths and shapes that turned out free more often in past checks are drawn more often
     learned = await learning.bias(db, await get_redis(), filters, body.mode, body.pattern)

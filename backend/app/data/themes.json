@@ -1,46 +1,1145 @@
 {
-  "coffee": {"aliases": ["кофе", "кофейня", "кофеин", "латте", "эспрессо", "капучино", "cafe", "latte", "espresso"], "words": ["coffee", "brew", "bean", "latte", "mocha", "roast", "crema", "java", "cup", "barista", "drip", "aroma", "arabica", "kofe", "cafe"]},
-  "tea": {"aliases": ["чай", "чаепитие", "matcha"], "words": ["tea", "chai", "matcha", "brew", "leaf", "steep", "oolong", "kettle", "cup", "sencha", "herbal"]},
-  "crypto": {"aliases": ["крипта", "криптовалюта", "биткоин", "блокчейн", "токен", "coin", "bitcoin", "blockchain", "web3", "defi"], "words": ["crypto", "coin", "chain", "block", "token", "hodl", "satoshi", "wallet", "mint", "ledger", "defi", "node", "hash", "stake", "moon", "whale", "pump"]},
-  "money": {"aliases": ["деньги", "финансы", "богатство", "бабки", "cash", "finance", "rich"], "words": ["money", "cash", "coin", "rich", "gold", "bank", "fund", "wealth", "profit", "capital", "invest", "buck", "dollar", "mint"]},
-  "game": {"aliases": ["игры", "игра", "гейминг", "геймер", "киберспорт", "gaming", "gamer", "esports"], "words": ["game", "gamer", "play", "pixel", "quest", "level", "boss", "loot", "arcade", "combo", "player", "pro", "clutch", "frag", "noob"]},
-  "music": {"aliases": ["музыка", "музыкант", "песни", "бит", "рэп", "beat", "rap", "song", "dj"], "words": ["music", "beat", "tune", "sound", "song", "melody", "bass", "vibe", "rhythm", "track", "vinyl", "echo", "lyric", "remix", "chord", "tempo"]},
-  "art": {"aliases": ["искусство", "арт", "рисование", "художник", "живопись", "artist", "paint", "drawing"], "words": ["art", "artist", "paint", "canvas", "brush", "sketch", "color", "palette", "ink", "draw", "muse", "studio", "gallery", "pastel"]},
-  "design": {"aliases": ["дизайн", "дизайнер", "designer", "ui", "ux"], "words": ["design", "pixel", "grid", "font", "type", "shape", "layout", "studio", "form", "frame", "vector", "craft"]},
-  "photo": {"aliases": ["фото", "фотография", "фотограф", "камера", "photography", "camera"], "words": ["photo", "lens", "shot", "snap", "frame", "focus", "flash", "film", "pixel", "camera", "zoom", "click", "shutter"]},
-  "video": {"aliases": ["видео", "кино", "фильм", "фильмы", "сериалы", "movie", "film", "cinema"], "words": ["video", "film", "movie", "cinema", "reel", "scene", "frame", "cut", "clip", "studio", "screen", "drama", "action"]},
-  "tech": {"aliases": ["технологии", "техника", "гаджеты", "айти", "it", "technology", "gadget"], "words": ["tech", "byte", "chip", "data", "cyber", "nano", "smart", "robot", "digital", "gadget", "volt", "core", "logic", "matrix"]},
-  "code": {"aliases": ["код", "программирование", "программист", "разработка", "coding", "dev", "developer", "programmer"], "words": ["code", "coder", "dev", "byte", "stack", "script", "debug", "commit", "loop", "bit", "syntax", "kernel", "hack", "build", "deploy"]},
-  "ai": {"aliases": ["ии", "нейросеть", "нейросети", "искусственный интеллект", "нейронка", "neural", "gpt"], "words": ["neural", "mind", "brain", "smart", "logic", "robot", "agent", "model", "tensor", "synth", "cyber", "think", "sense"]},
-  "space": {"aliases": ["космос", "звёзды", "звезды", "планета", "галактика", "вселенная", "cosmos", "galaxy", "universe", "star"], "words": ["space", "star", "nova", "cosmo", "orbit", "galaxy", "comet", "luna", "astro", "nebula", "planet", "rocket", "stellar", "zenith", "solar", "moon"]},
-  "nature": {"aliases": ["природа", "лес", "горы", "экология", "forest", "mountain", "eco"], "words": ["nature", "leaf", "forest", "wood", "moss", "river", "stone", "bloom", "fern", "wild", "earth", "green", "peak", "pine", "grove"]},
-  "sea": {"aliases": ["море", "океан", "волна", "пляж", "ocean", "beach", "wave", "surf"], "words": ["sea", "ocean", "wave", "surf", "tide", "coral", "shore", "reef", "aqua", "marine", "pearl", "sail", "beach", "lagoon"]},
-  "travel": {"aliases": ["путешествия", "путешествие", "туризм", "отпуск", "trip", "tourism", "journey"], "words": ["travel", "trip", "tour", "road", "map", "route", "voyage", "nomad", "wander", "globe", "pass", "jet", "atlas", "explore"]},
-  "food": {"aliases": ["еда", "кухня", "готовка", "рецепты", "повар", "cooking", "chef", "recipe", "kitchen"], "words": ["food", "chef", "cook", "taste", "spice", "dish", "bite", "snack", "yummy", "feast", "grill", "salt", "sugar", "kitchen", "tasty"]},
-  "pizza": {"aliases": ["пицца", "пиццерия"], "words": ["pizza", "slice", "cheese", "crust", "pepperoni", "dough", "oven", "napoli", "basil"]},
-  "sweets": {"aliases": ["сладости", "десерт", "торт", "кондитер", "candy", "dessert", "cake", "bakery"], "words": ["sweet", "candy", "sugar", "cake", "honey", "cookie", "donut", "cream", "berry", "caramel", "choco", "muffin", "bakery"]},
-  "sport": {"aliases": ["спорт", "спортсмен", "тренировки", "sports", "athlete"], "words": ["sport", "goal", "team", "champ", "win", "score", "pro", "match", "arena", "speed", "power", "coach", "rival"]},
-  "fitness": {"aliases": ["фитнес", "зал", "качалка", "тренер", "gym", "workout", "fit"], "words": ["fit", "gym", "lift", "power", "pump", "muscle", "strong", "core", "flex", "squat", "iron", "body", "cardio", "sweat"]},
-  "football": {"aliases": ["футбол", "футболист", "soccer"], "words": ["football", "goal", "ball", "kick", "striker", "pitch", "derby", "keeper", "score", "ultra", "tiki", "taka"]},
-  "cars": {"aliases": ["машины", "авто", "автомобили", "тачки", "гонки", "car", "auto", "racing"], "words": ["car", "auto", "drive", "motor", "turbo", "speed", "race", "drift", "wheel", "gear", "nitro", "piston", "garage", "road"]},
-  "moto": {"aliases": ["мото", "мотоцикл", "байк", "байкер", "bike", "biker", "motorcycle"], "words": ["moto", "bike", "biker", "rider", "throttle", "chrome", "road", "wheel", "helmet", "gear"]},
-  "cat": {"aliases": ["кот", "кошка", "коты", "котик", "котики", "cats", "kitty"], "words": ["cat", "kitty", "meow", "purr", "paw", "whisker", "kitten", "tabby", "feline", "mew", "claw", "furry"]},
-  "dog": {"aliases": ["собака", "пёс", "пес", "собаки", "щенок", "dogs", "puppy"], "words": ["dog", "puppy", "woof", "paw", "bark", "pup", "doggo", "bone", "fetch", "buddy", "hound", "canine"]},
-  "love": {"aliases": ["любовь", "романтика", "сердце", "romance", "heart"], "words": ["love", "heart", "amor", "kiss", "darling", "honey", "sweet", "cupid", "dear", "lover", "adore", "romeo", "valentine"]},
-  "fashion": {"aliases": ["мода", "одежда", "стиль", "бренд", "style", "clothes", "outfit"], "words": ["fashion", "style", "chic", "vogue", "trend", "luxe", "glam", "wear", "outfit", "denim", "silk", "couture", "drip"]},
-  "beauty": {"aliases": ["красота", "косметика", "макияж", "уход", "makeup", "cosmetics", "skincare"], "words": ["beauty", "glow", "skin", "lash", "blush", "gloss", "pure", "bloom", "silk", "velvet", "lumi", "rose"]},
-  "business": {"aliases": ["бизнес", "стартап", "предприниматель", "компания", "startup", "company"], "words": ["business", "boss", "ceo", "deal", "trade", "brand", "venture", "startup", "growth", "lead", "pro", "capital", "scale", "hub"]},
-  "news": {"aliases": ["новости", "медиа", "журналистика", "канал", "media", "journal"], "words": ["news", "daily", "media", "press", "post", "report", "brief", "wire", "digest", "times", "herald", "today", "insider"]},
-  "books": {"aliases": ["книги", "книга", "чтение", "литература", "библиотека", "book", "reading", "library"], "words": ["book", "read", "page", "story", "novel", "ink", "quill", "tale", "chapter", "verse", "lore", "library", "author"]},
-  "anime": {"aliases": ["аниме", "манга", "манхва", "manga", "otaku"], "words": ["anime", "manga", "otaku", "kawaii", "senpai", "chibi", "sakura", "neko", "kami", "shonen", "waifu", "tokyo"]},
-  "magic": {"aliases": ["магия", "волшебство", "мистика", "ведьма", "witch", "mystic", "wizard"], "words": ["magic", "spell", "witch", "wizard", "mystic", "rune", "charm", "potion", "arcane", "oracle", "elixir", "mage", "aura"]},
-  "dark": {"aliases": ["тьма", "ночь", "тёмный", "темный", "мрак", "night", "shadow", "noir"], "words": ["dark", "night", "shadow", "noir", "void", "raven", "ghost", "black", "eclipse", "phantom", "abyss", "obsidian"]},
-  "fire": {"aliases": ["огонь", "пламя", "жара", "flame", "blaze", "hot"], "words": ["fire", "flame", "blaze", "ember", "spark", "inferno", "ignite", "burn", "heat", "phoenix", "lava", "torch"]},
-  "ice": {"aliases": ["лёд", "лед", "зима", "холод", "снег", "winter", "snow", "frost", "cold"], "words": ["ice", "frost", "snow", "winter", "polar", "glacier", "frozen", "chill", "arctic", "crystal", "blizzard", "flake"]},
-  "king": {"aliases": ["король", "царь", "королева", "власть", "queen", "royal", "crown"], "words": ["king", "queen", "royal", "crown", "throne", "prince", "regal", "empire", "lord", "majesty", "noble", "ruler"]},
-  "wolf": {"aliases": ["волк", "волки", "стая", "wolves", "pack"], "words": ["wolf", "alpha", "howl", "pack", "lupus", "fang", "lone", "wild", "hunter", "moon", "beast"]},
-  "hunt": {"aliases": ["охота", "охотник", "поиск", "hunter", "search"], "words": ["hunt", "hunter", "seek", "track", "scout", "find", "chase", "prey", "quest", "radar", "tracker"]},
-  "shop": {"aliases": ["магазин", "шоп", "продажи", "маркет", "store", "market", "sale"], "words": ["shop", "store", "market", "deal", "sale", "mart", "cart", "bazaar", "outlet", "boutique", "trade", "buy"]},
-  "health": {"aliases": ["здоровье", "медицина", "врач", "доктор", "medicine", "doctor"], "words": ["health", "care", "vital", "pulse", "medic", "cure", "doctor", "heal", "well", "life", "clinic", "remedy"]},
-  "kids": {"aliases": ["дети", "ребенок", "ребёнок", "детский", "малыш", "kid", "baby", "children"], "words": ["kids", "baby", "tiny", "little", "toy", "joy", "play", "mini", "sunny", "buddy", "happy", "cubs"]}
+  "coffee": {
+    "aliases": [
+      "кофе",
+      "кофейня",
+      "кофеин",
+      "латте",
+      "эспрессо",
+      "капучино",
+      "cafe",
+      "latte",
+      "espresso"
+    ],
+    "words": [
+      "coffee",
+      "brew",
+      "bean",
+      "latte",
+      "mocha",
+      "roast",
+      "crema",
+      "java",
+      "cup",
+      "barista",
+      "drip",
+      "aroma",
+      "arabica",
+      "kofe",
+      "cafe"
+    ]
+  },
+  "tea": {
+    "aliases": [
+      "чай",
+      "чаепитие",
+      "matcha"
+    ],
+    "words": [
+      "tea",
+      "chai",
+      "matcha",
+      "brew",
+      "leaf",
+      "steep",
+      "oolong",
+      "kettle",
+      "cup",
+      "sencha",
+      "herbal"
+    ]
+  },
+  "crypto": {
+    "aliases": [
+      "крипта",
+      "криптовалюта",
+      "биткоин",
+      "блокчейн",
+      "токен",
+      "coin",
+      "bitcoin",
+      "blockchain",
+      "web3",
+      "defi"
+    ],
+    "words": [
+      "crypto",
+      "coin",
+      "chain",
+      "block",
+      "token",
+      "hodl",
+      "satoshi",
+      "wallet",
+      "mint",
+      "ledger",
+      "defi",
+      "node",
+      "hash",
+      "stake",
+      "moon",
+      "whale",
+      "pump"
+    ]
+  },
+  "money": {
+    "aliases": [
+      "деньги",
+      "финансы",
+      "богатство",
+      "бабки",
+      "cash",
+      "finance",
+      "rich"
+    ],
+    "words": [
+      "money",
+      "cash",
+      "coin",
+      "rich",
+      "gold",
+      "bank",
+      "fund",
+      "wealth",
+      "profit",
+      "capital",
+      "invest",
+      "buck",
+      "dollar",
+      "mint"
+    ]
+  },
+  "game": {
+    "aliases": [
+      "игры",
+      "игра",
+      "гейминг",
+      "геймер",
+      "киберспорт",
+      "gaming",
+      "gamer",
+      "esports"
+    ],
+    "words": [
+      "game",
+      "gamer",
+      "play",
+      "pixel",
+      "quest",
+      "level",
+      "boss",
+      "loot",
+      "arcade",
+      "combo",
+      "player",
+      "pro",
+      "clutch",
+      "frag",
+      "noob"
+    ]
+  },
+  "music": {
+    "aliases": [
+      "музыка",
+      "музыкант",
+      "песни",
+      "бит",
+      "рэп",
+      "beat",
+      "rap",
+      "song",
+      "dj"
+    ],
+    "words": [
+      "music",
+      "beat",
+      "tune",
+      "sound",
+      "song",
+      "melody",
+      "bass",
+      "vibe",
+      "rhythm",
+      "track",
+      "vinyl",
+      "echo",
+      "lyric",
+      "remix",
+      "chord",
+      "tempo"
+    ]
+  },
+  "art": {
+    "aliases": [
+      "искусство",
+      "арт",
+      "рисование",
+      "художник",
+      "живопись",
+      "artist",
+      "paint",
+      "drawing"
+    ],
+    "words": [
+      "art",
+      "artist",
+      "paint",
+      "canvas",
+      "brush",
+      "sketch",
+      "color",
+      "palette",
+      "ink",
+      "draw",
+      "muse",
+      "studio",
+      "gallery",
+      "pastel"
+    ]
+  },
+  "design": {
+    "aliases": [
+      "дизайн",
+      "дизайнер",
+      "designer",
+      "ui",
+      "ux"
+    ],
+    "words": [
+      "design",
+      "pixel",
+      "grid",
+      "font",
+      "type",
+      "shape",
+      "layout",
+      "studio",
+      "form",
+      "frame",
+      "vector",
+      "craft"
+    ]
+  },
+  "photo": {
+    "aliases": [
+      "фото",
+      "фотография",
+      "фотограф",
+      "камера",
+      "photography",
+      "camera"
+    ],
+    "words": [
+      "photo",
+      "lens",
+      "shot",
+      "snap",
+      "frame",
+      "focus",
+      "flash",
+      "film",
+      "pixel",
+      "camera",
+      "zoom",
+      "click",
+      "shutter"
+    ]
+  },
+  "video": {
+    "aliases": [
+      "видео",
+      "кино",
+      "фильм",
+      "фильмы",
+      "сериалы",
+      "movie",
+      "film",
+      "cinema"
+    ],
+    "words": [
+      "video",
+      "film",
+      "movie",
+      "cinema",
+      "reel",
+      "scene",
+      "frame",
+      "cut",
+      "clip",
+      "studio",
+      "screen",
+      "drama",
+      "action"
+    ]
+  },
+  "tech": {
+    "aliases": [
+      "технологии",
+      "техника",
+      "гаджеты",
+      "айти",
+      "it",
+      "technology",
+      "gadget"
+    ],
+    "words": [
+      "tech",
+      "byte",
+      "chip",
+      "data",
+      "cyber",
+      "nano",
+      "smart",
+      "robot",
+      "digital",
+      "gadget",
+      "volt",
+      "core",
+      "logic",
+      "matrix"
+    ]
+  },
+  "code": {
+    "aliases": [
+      "код",
+      "программирование",
+      "программист",
+      "разработка",
+      "coding",
+      "dev",
+      "developer",
+      "programmer"
+    ],
+    "words": [
+      "code",
+      "coder",
+      "dev",
+      "byte",
+      "stack",
+      "script",
+      "debug",
+      "commit",
+      "loop",
+      "bit",
+      "syntax",
+      "kernel",
+      "hack",
+      "build",
+      "deploy"
+    ]
+  },
+  "ai": {
+    "aliases": [
+      "ии",
+      "нейросеть",
+      "нейросети",
+      "искусственный интеллект",
+      "нейронка",
+      "neural",
+      "gpt"
+    ],
+    "words": [
+      "neural",
+      "mind",
+      "brain",
+      "smart",
+      "logic",
+      "robot",
+      "agent",
+      "model",
+      "tensor",
+      "synth",
+      "cyber",
+      "think",
+      "sense"
+    ]
+  },
+  "space": {
+    "aliases": [
+      "космос",
+      "звёзды",
+      "звезды",
+      "планета",
+      "галактика",
+      "вселенная",
+      "cosmos",
+      "galaxy",
+      "universe",
+      "star"
+    ],
+    "words": [
+      "space",
+      "star",
+      "nova",
+      "cosmo",
+      "orbit",
+      "galaxy",
+      "comet",
+      "luna",
+      "astro",
+      "nebula",
+      "planet",
+      "rocket",
+      "stellar",
+      "zenith",
+      "solar",
+      "moon"
+    ]
+  },
+  "nature": {
+    "aliases": [
+      "природа",
+      "лес",
+      "горы",
+      "экология",
+      "forest",
+      "mountain",
+      "eco"
+    ],
+    "words": [
+      "nature",
+      "leaf",
+      "forest",
+      "wood",
+      "moss",
+      "river",
+      "stone",
+      "bloom",
+      "fern",
+      "wild",
+      "earth",
+      "green",
+      "peak",
+      "pine",
+      "grove"
+    ]
+  },
+  "sea": {
+    "aliases": [
+      "море",
+      "океан",
+      "волна",
+      "пляж",
+      "ocean",
+      "beach",
+      "wave",
+      "surf"
+    ],
+    "words": [
+      "sea",
+      "ocean",
+      "wave",
+      "surf",
+      "tide",
+      "coral",
+      "shore",
+      "reef",
+      "aqua",
+      "marine",
+      "pearl",
+      "sail",
+      "beach",
+      "lagoon"
+    ]
+  },
+  "travel": {
+    "aliases": [
+      "путешествия",
+      "путешествие",
+      "туризм",
+      "отпуск",
+      "trip",
+      "tourism",
+      "journey"
+    ],
+    "words": [
+      "travel",
+      "trip",
+      "tour",
+      "road",
+      "map",
+      "route",
+      "voyage",
+      "nomad",
+      "wander",
+      "globe",
+      "pass",
+      "jet",
+      "atlas",
+      "explore"
+    ]
+  },
+  "food": {
+    "aliases": [
+      "еда",
+      "кухня",
+      "готовка",
+      "рецепты",
+      "повар",
+      "cooking",
+      "chef",
+      "recipe",
+      "kitchen"
+    ],
+    "words": [
+      "food",
+      "chef",
+      "cook",
+      "taste",
+      "spice",
+      "dish",
+      "bite",
+      "snack",
+      "yummy",
+      "feast",
+      "grill",
+      "salt",
+      "sugar",
+      "kitchen",
+      "tasty"
+    ]
+  },
+  "pizza": {
+    "aliases": [
+      "пицца",
+      "пиццерия"
+    ],
+    "words": [
+      "pizza",
+      "slice",
+      "cheese",
+      "crust",
+      "pepperoni",
+      "dough",
+      "oven",
+      "napoli",
+      "basil"
+    ]
+  },
+  "sweets": {
+    "aliases": [
+      "сладости",
+      "десерт",
+      "торт",
+      "кондитер",
+      "candy",
+      "dessert",
+      "cake",
+      "bakery"
+    ],
+    "words": [
+      "sweet",
+      "candy",
+      "sugar",
+      "cake",
+      "honey",
+      "cookie",
+      "donut",
+      "cream",
+      "berry",
+      "caramel",
+      "choco",
+      "muffin",
+      "bakery"
+    ]
+  },
+  "sport": {
+    "aliases": [
+      "спорт",
+      "спортсмен",
+      "тренировки",
+      "sports",
+      "athlete"
+    ],
+    "words": [
+      "sport",
+      "goal",
+      "team",
+      "champ",
+      "win",
+      "score",
+      "pro",
+      "match",
+      "arena",
+      "speed",
+      "power",
+      "coach",
+      "rival"
+    ]
+  },
+  "fitness": {
+    "aliases": [
+      "фитнес",
+      "зал",
+      "качалка",
+      "тренер",
+      "gym",
+      "workout",
+      "fit"
+    ],
+    "words": [
+      "fit",
+      "gym",
+      "lift",
+      "power",
+      "pump",
+      "muscle",
+      "strong",
+      "core",
+      "flex",
+      "squat",
+      "iron",
+      "body",
+      "cardio",
+      "sweat"
+    ]
+  },
+  "football": {
+    "aliases": [
+      "футбол",
+      "футболист",
+      "soccer"
+    ],
+    "words": [
+      "football",
+      "goal",
+      "ball",
+      "kick",
+      "striker",
+      "pitch",
+      "derby",
+      "keeper",
+      "score",
+      "ultra",
+      "tiki",
+      "taka"
+    ]
+  },
+  "cars": {
+    "aliases": [
+      "машины",
+      "авто",
+      "автомобили",
+      "тачки",
+      "гонки",
+      "car",
+      "auto",
+      "racing",
+      "машина",
+      "автомобиль",
+      "тачка"
+    ],
+    "words": [
+      "car",
+      "auto",
+      "drive",
+      "motor",
+      "turbo",
+      "speed",
+      "race",
+      "drift",
+      "wheel",
+      "gear",
+      "nitro",
+      "piston",
+      "garage",
+      "road"
+    ]
+  },
+  "moto": {
+    "aliases": [
+      "мото",
+      "мотоцикл",
+      "байк",
+      "байкер",
+      "bike",
+      "biker",
+      "motorcycle"
+    ],
+    "words": [
+      "moto",
+      "bike",
+      "biker",
+      "rider",
+      "throttle",
+      "chrome",
+      "road",
+      "wheel",
+      "helmet",
+      "gear"
+    ]
+  },
+  "cat": {
+    "aliases": [
+      "кот",
+      "кошка",
+      "коты",
+      "котик",
+      "котики",
+      "cats",
+      "kitty"
+    ],
+    "words": [
+      "cat",
+      "kitty",
+      "meow",
+      "purr",
+      "paw",
+      "whisker",
+      "kitten",
+      "tabby",
+      "feline",
+      "mew",
+      "claw",
+      "furry"
+    ]
+  },
+  "dog": {
+    "aliases": [
+      "собака",
+      "пёс",
+      "пес",
+      "собаки",
+      "щенок",
+      "dogs",
+      "puppy"
+    ],
+    "words": [
+      "dog",
+      "puppy",
+      "woof",
+      "paw",
+      "bark",
+      "pup",
+      "doggo",
+      "bone",
+      "fetch",
+      "buddy",
+      "hound",
+      "canine"
+    ]
+  },
+  "love": {
+    "aliases": [
+      "любовь",
+      "романтика",
+      "сердце",
+      "romance",
+      "heart"
+    ],
+    "words": [
+      "love",
+      "heart",
+      "amor",
+      "kiss",
+      "darling",
+      "honey",
+      "sweet",
+      "cupid",
+      "dear",
+      "lover",
+      "adore",
+      "romeo",
+      "valentine"
+    ]
+  },
+  "fashion": {
+    "aliases": [
+      "мода",
+      "одежда",
+      "стиль",
+      "бренд",
+      "style",
+      "clothes",
+      "outfit"
+    ],
+    "words": [
+      "fashion",
+      "style",
+      "chic",
+      "vogue",
+      "trend",
+      "luxe",
+      "glam",
+      "wear",
+      "outfit",
+      "denim",
+      "silk",
+      "couture",
+      "drip"
+    ]
+  },
+  "beauty": {
+    "aliases": [
+      "красота",
+      "косметика",
+      "макияж",
+      "уход",
+      "makeup",
+      "cosmetics",
+      "skincare"
+    ],
+    "words": [
+      "beauty",
+      "glow",
+      "skin",
+      "lash",
+      "blush",
+      "gloss",
+      "pure",
+      "bloom",
+      "silk",
+      "velvet",
+      "lumi",
+      "rose"
+    ]
+  },
+  "business": {
+    "aliases": [
+      "бизнес",
+      "стартап",
+      "предприниматель",
+      "компания",
+      "startup",
+      "company"
+    ],
+    "words": [
+      "business",
+      "boss",
+      "ceo",
+      "deal",
+      "trade",
+      "brand",
+      "venture",
+      "startup",
+      "growth",
+      "lead",
+      "pro",
+      "capital",
+      "scale",
+      "hub"
+    ]
+  },
+  "news": {
+    "aliases": [
+      "новости",
+      "медиа",
+      "журналистика",
+      "канал",
+      "media",
+      "journal"
+    ],
+    "words": [
+      "news",
+      "daily",
+      "media",
+      "press",
+      "post",
+      "report",
+      "brief",
+      "wire",
+      "digest",
+      "times",
+      "herald",
+      "today",
+      "insider"
+    ]
+  },
+  "books": {
+    "aliases": [
+      "книги",
+      "книга",
+      "чтение",
+      "литература",
+      "библиотека",
+      "book",
+      "reading",
+      "library"
+    ],
+    "words": [
+      "book",
+      "read",
+      "page",
+      "story",
+      "novel",
+      "ink",
+      "quill",
+      "tale",
+      "chapter",
+      "verse",
+      "lore",
+      "library",
+      "author"
+    ]
+  },
+  "anime": {
+    "aliases": [
+      "аниме",
+      "манга",
+      "манхва",
+      "manga",
+      "otaku"
+    ],
+    "words": [
+      "anime",
+      "manga",
+      "otaku",
+      "kawaii",
+      "senpai",
+      "chibi",
+      "sakura",
+      "neko",
+      "kami",
+      "shonen",
+      "waifu",
+      "tokyo"
+    ]
+  },
+  "magic": {
+    "aliases": [
+      "магия",
+      "волшебство",
+      "мистика",
+      "ведьма",
+      "witch",
+      "mystic",
+      "wizard"
+    ],
+    "words": [
+      "magic",
+      "spell",
+      "witch",
+      "wizard",
+      "mystic",
+      "rune",
+      "charm",
+      "potion",
+      "arcane",
+      "oracle",
+      "elixir",
+      "mage",
+      "aura"
+    ]
+  },
+  "dark": {
+    "aliases": [
+      "тьма",
+      "ночь",
+      "тёмный",
+      "темный",
+      "мрак",
+      "night",
+      "shadow",
+      "noir"
+    ],
+    "words": [
+      "dark",
+      "night",
+      "shadow",
+      "noir",
+      "void",
+      "raven",
+      "ghost",
+      "black",
+      "eclipse",
+      "phantom",
+      "abyss",
+      "obsidian"
+    ]
+  },
+  "fire": {
+    "aliases": [
+      "огонь",
+      "пламя",
+      "жара",
+      "flame",
+      "blaze",
+      "hot"
+    ],
+    "words": [
+      "fire",
+      "flame",
+      "blaze",
+      "ember",
+      "spark",
+      "inferno",
+      "ignite",
+      "burn",
+      "heat",
+      "phoenix",
+      "lava",
+      "torch"
+    ]
+  },
+  "ice": {
+    "aliases": [
+      "лёд",
+      "лед",
+      "зима",
+      "холод",
+      "снег",
+      "winter",
+      "snow",
+      "frost",
+      "cold"
+    ],
+    "words": [
+      "ice",
+      "frost",
+      "snow",
+      "winter",
+      "polar",
+      "glacier",
+      "frozen",
+      "chill",
+      "arctic",
+      "crystal",
+      "blizzard",
+      "flake"
+    ]
+  },
+  "king": {
+    "aliases": [
+      "король",
+      "царь",
+      "королева",
+      "власть",
+      "queen",
+      "royal",
+      "crown"
+    ],
+    "words": [
+      "king",
+      "queen",
+      "royal",
+      "crown",
+      "throne",
+      "prince",
+      "regal",
+      "empire",
+      "lord",
+      "majesty",
+      "noble",
+      "ruler"
+    ]
+  },
+  "wolf": {
+    "aliases": [
+      "волк",
+      "волки",
+      "стая",
+      "wolves",
+      "pack"
+    ],
+    "words": [
+      "wolf",
+      "alpha",
+      "howl",
+      "pack",
+      "lupus",
+      "fang",
+      "lone",
+      "wild",
+      "hunter",
+      "moon",
+      "beast"
+    ]
+  },
+  "hunt": {
+    "aliases": [
+      "охота",
+      "охотник",
+      "поиск",
+      "hunter",
+      "search"
+    ],
+    "words": [
+      "hunt",
+      "hunter",
+      "seek",
+      "track",
+      "scout",
+      "find",
+      "chase",
+      "prey",
+      "quest",
+      "radar",
+      "tracker"
+    ]
+  },
+  "shop": {
+    "aliases": [
+      "магазин",
+      "шоп",
+      "продажи",
+      "маркет",
+      "store",
+      "market",
+      "sale"
+    ],
+    "words": [
+      "shop",
+      "store",
+      "market",
+      "deal",
+      "sale",
+      "mart",
+      "cart",
+      "bazaar",
+      "outlet",
+      "boutique",
+      "trade",
+      "buy"
+    ]
+  },
+  "health": {
+    "aliases": [
+      "здоровье",
+      "медицина",
+      "врач",
+      "доктор",
+      "medicine",
+      "doctor"
+    ],
+    "words": [
+      "health",
+      "care",
+      "vital",
+      "pulse",
+      "medic",
+      "cure",
+      "doctor",
+      "heal",
+      "well",
+      "life",
+      "clinic",
+      "remedy"
+    ]
+  },
+  "kids": {
+    "aliases": [
+      "дети",
+      "ребенок",
+      "ребёнок",
+      "детский",
+      "малыш",
+      "kid",
+      "baby",
+      "children"
+    ],
+    "words": [
+      "kids",
+      "baby",
+      "tiny",
+      "little",
+      "toy",
+      "joy",
+      "play",
+      "mini",
+      "sunny",
+      "buddy",
+      "happy",
+      "cubs"
+    ]
+  }
 }

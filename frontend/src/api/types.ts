@@ -213,7 +213,19 @@ export interface AdminStats {
     accounts?: AdminAccount[];
     search?: { hour: SearchMetrics; day: SearchMetrics };
     fragment_lots?: number;
+    probe?: AdminProbe[];
+    stock?: number;
   };
+}
+
+export interface AdminProbe {
+  id: number;
+  cap: number;
+  interval: number;
+  calm_hours: number;
+  floods: number;
+  last_flood: { interval: number; cap: number; at: string; checks_today: number } | null;
+  suggest: { interval: number; cap: number } | null;
 }
 
 export interface AdminAccount {
@@ -228,6 +240,9 @@ export interface AdminAccount {
   latency_ms: number;
   in_use: boolean;
   dead: boolean;
+  cap?: number;
+  probe?: boolean;
+  checks_today?: number;
 }
 
 export interface SearchMetrics {
@@ -243,6 +258,9 @@ export interface SearchMetrics {
   found: number;
   flood: number;
   errors: number;
+  warm_checks?: number;
+  warm_free?: number;
+  stock_used?: number;
   mtproto_share: number | null;
 }
 

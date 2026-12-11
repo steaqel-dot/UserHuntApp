@@ -33,6 +33,10 @@ FIELDS = (
     'grant_manual',
     'grant_monitor',
     'grant_search',
+    'grant_warm',
+    'warm_checks',  # names checked in idle time for the free-name stock
+    'warm_free',  # ... that turned out free
+    'stock_used',  # names a search took from the stock
 )
 
 _mem: Counter = Counter()

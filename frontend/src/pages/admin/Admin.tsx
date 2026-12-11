@@ -199,6 +199,12 @@ function Stats() {
               <dd>{num(c.fragment_lots, lang)}</dd>
             </>
           )}
+          {c.stock != null && (
+            <>
+              <dt>{t('admin.stock')}</dt>
+              <dd>{num(c.stock, lang)}</dd>
+            </>
+          )}
         </dl>
       </div>
       {c.search && (
@@ -219,6 +225,7 @@ function Stats() {
                   ['admin.skipped', (m: SearchMetrics) => `${num(m.skip_known, lang)} / ${num(m.skip_held, lang)}`],
                   ['admin.foundCount', (m: SearchMetrics) => num(m.found, lang)],
                   ['admin.floods', (m: SearchMetrics) => `${m.flood} / ${m.errors}`],
+                  ['admin.warm', (m: SearchMetrics) => `${num(m.warm_checks ?? 0, lang)} / ${num(m.warm_free ?? 0, lang)} / ${num(m.stock_used ?? 0, lang)}`],
                 ] as [TKey, (m: SearchMetrics) => string | number][]
               ).map(([k, f]) => (
                 <Fragment key={k}>
@@ -229,6 +236,20 @@ function Stats() {
                 </Fragment>
               ))}
             </dl>
+          </div>
+        </>
+      )}
+      {c.probe && c.probe.length > 0 && (
+        <>
+          <div className="section-title">{t('admin.probe')}</div>
+          <div className="card">
+            {c.probe.map((p) => (
+              <div key={p.id} className="hint mono">
+                {t('admin.probeRow', { id: p.id, interval: p.interval, cap: p.cap, calm: p.calm_hours, floods: p.floods })}
+                {p.last_flood && <div>{t('admin.probeFlood', { interval: p.last_flood.interval, cap: p.last_flood.cap })}</div>}
+                {p.suggest && <div style={{ color: 'var(--green, #2fa84f)' }}>{t('admin.probeSuggest', p.suggest)}</div>}
+              </div>
+            ))}
           </div>
         </>
       )}
@@ -246,6 +267,8 @@ function Stats() {
                   floods_1h: a.floods_1h,
                   latency: a.latency_ms,
                 })}
+                {a.cap != null && t('admin.accountToday', { today: a.checks_today ?? 0, cap: a.cap })}
+                {a.probe && ' 🧪'}
               </div>
             ))}
           </div>

@@ -38,6 +38,7 @@ log = logging.getLogger(__name__)
 PRIORITY_MANUAL = 3
 PRIORITY_MONITOR = 2
 PRIORITY_SEARCH = 1
+PRIORITY_WARM = 0  # filling the free-name stock: only budget nobody else wants, never ahead of anyone
 
 MAX_INTERVAL = 60.0  # seconds: the adaptive interval never grows beyond this
 CALM_AFTER = 1800.0  # seconds without a flood before the interval starts shrinking again
@@ -68,6 +69,10 @@ class PoolSession:
     dead: bool = False
     in_use: bool = False
     meta: dict = field(default_factory=dict)
+    # per-account limits set by the limit probe (services/probe.py); 0 = the configured ones
+    cap: int = 0
+    min_interval: float = 0.0
+    probe: bool = False
     # adaptive pace (AIMD); 0 = use the configured minimum
     interval: float = 0.0
     last_flood: float = 0.0  # monotonic
@@ -125,7 +130,9 @@ class _Waiter:
 
 
 def _cls(priority: int) -> str:
-    return 'manual' if priority >= PRIORITY_MANUAL else 'monitor' if priority == PRIORITY_MONITOR else 'search'
+    if priority >= PRIORITY_MANUAL:
+        return 'manual'
+    return 'monitor' if priority == PRIORITY_MONITOR else 'search' if priority == PRIORITY_SEARCH else 'warm'
 
 
 class SessionPool:
@@ -140,12 +147,33 @@ class SessionPool:
         self._last_reload = 0.0
 
     # ---------- lifecycle ----------
+    def cap(self, ps: PoolSession) -> int:
+        return ps.cap or self.s.session_daily_cap
+
+    def base(self, ps: PoolSession) -> float:
+        return ps.min_interval if ps.min_interval > 0 else self._base_interval()
+
     def setup(self, ps: PoolSession) -> PoolSession:
-        """Applies the pacing settings to a session (also used by tests that add sessions by hand)."""
+        """Applies the pacing settings to a session (also after the probe changed its limits)."""
         burst = float(self.s.session_burst)
-        ps.burst = min(burst, float(self.s.session_daily_cap)) if burst > 0 else 0.0
-        ps.refill = self.s.session_daily_cap / 86400 if ps.burst > 0 else 0.0
+        ps.burst = min(burst, float(self.cap(ps))) if burst > 0 else 0.0
+        ps.refill = self.cap(ps) / 86400 if ps.burst > 0 else 0.0
         return ps
+
+    def spare(self, ps: PoolSession, now: datetime | None = None) -> bool:
+        """Budget nobody would use: the burst bucket is nearly full (its refill would be lost), or,
+        without pacing, more than half of today's cap is still left."""
+        now = now or _now()
+        used = ps.checks_today if ps.checks_day == now.date() else 0
+        if ps.burst > 0:
+            return ps._tokens() >= ps.burst * 0.8 and used < self.cap(ps)
+        return used < self.cap(ps) * 0.5
+
+    def has_spare(self) -> bool:
+        now = _now()
+        return any(
+            not p.in_use and (at := p.available_at(self.cap(p), now)) is not None and at <= now and self.spare(p, now) for p in self.live()
+        )
 
     async def reload(self, force: bool = False):
         """Loads new sessions from the DB (added with `python -m app.cli add-session`)."""
@@ -215,7 +243,7 @@ class SessionPool:
         return max(0.0, float(self.s.session_min_interval))
 
     def next_available_at(self) -> datetime | None:
-        times = [t for p in self.live() if (t := p.available_at(self.s.session_daily_cap)) is not None]
+        times = [t for p in self.live() if (t := p.available_at(self.cap(p))) is not None]
         return min(times) if times else None
 
     @asynccontextmanager
@@ -245,9 +273,15 @@ class SessionPool:
         self._dispatch()
 
     def _choose(self) -> _Waiter:
-        """Manual checks strictly first; the rest by weighted fair queuing over flows."""
+        """Manual checks strictly first; monitoring and searches by weighted fair queuing over flows;
+        the free-name stock only when nobody else waits."""
         top = max(w.priority for w in self._waiters)
-        cands = [w for w in self._waiters if w.priority == top] if top >= PRIORITY_MANUAL else self._waiters
+        if top >= PRIORITY_MANUAL:
+            cands = [w for w in self._waiters if w.priority >= PRIORITY_MANUAL]
+        elif top > PRIORITY_WARM:
+            cands = [w for w in self._waiters if w.priority > PRIORITY_WARM]
+        else:
+            cands = self._waiters
         active = {w.flow for w in cands}
         floor = min((self._vtime[f] for f in active if f in self._vtime), default=0.0)
         for f in active:
@@ -264,13 +298,15 @@ class SessionPool:
         self._waiters = [w for w in self._waiters if not w.fut.done()]
         if not self._waiters:
             return
-        cap = self.s.session_daily_cap
         now = _now()
         mono = time.monotonic()
-        free = [p for p in self.live() if not p.in_use and (at := p.available_at(cap, now)) is not None and at <= now]
+        free = [p for p in self.live() if not p.in_use and (at := p.available_at(self.cap(p), now)) is not None and at <= now]
         while free and self._waiters:
             w = self._choose()
-            p = min(free, key=lambda p: (p.floods_last_hour(), p.checks_today if p.checks_day == now.date() else 0, p.id))
+            fit = [p for p in free if self.spare(p, now)] if w.priority <= PRIORITY_WARM else free
+            if not fit:
+                break  # only stock filling waits, and no account has budget to spare
+            p = min(fit, key=lambda p: (p.floods_last_hour(), p.checks_today if p.checks_day == now.date() else 0, p.id))
             free.remove(p)
             self._grant(w, p, mono)
         if not self._waiters:
@@ -285,14 +321,14 @@ class SessionPool:
         if not self._waiters:
             return
         wake = min(w.deadline for w in self._waiters) - mono
-        idle = [t for p in self.live() if not p.in_use and (t := p.available_at(cap, now)) is not None]
+        idle = [t for p in self.live() if not p.in_use and (t := p.available_at(self.cap(p), now)) is not None and t > now]
         if idle:
             wake = min(wake, (min(idle) - now).total_seconds())
         self._timer = asyncio.get_running_loop().call_later(max(0.01, wake), self._dispatch)
 
     def _grant(self, w: _Waiter, p: PoolSession, mono: float):
         p.in_use = True
-        p.next_free = mono + max(self._base_interval(), p.interval)
+        p.next_free = mono + max(self.base(p), p.interval)
         if p.burst > 0:
             p._tokens()
             p.tokens -= 1
@@ -309,13 +345,13 @@ class SessionPool:
 
     def queue(self) -> dict:
         """Who is waiting right now, for the admin panel and the search ETA."""
-        by: dict[str, int] = {'manual': 0, 'monitor': 0, 'search': 0}
+        by: dict[str, int] = {'manual': 0, 'monitor': 0, 'search': 0, 'warm': 0}
         flows: set[str] = set()
         for w in self._waiters:
             if w.fut.done():
                 continue
             by[_cls(w.priority)] += 1
-            if w.priority < PRIORITY_MONITOR:
+            if w.priority == PRIORITY_SEARCH:
                 flows.add(w.flow)
         return {**by, 'search_flows': len(flows)}
 
@@ -329,7 +365,7 @@ class SessionPool:
         if latency is not None:
             ms = latency * 1000
             ps.latency_ms = ms if ps.latency_ms == 0 else ps.latency_ms * 0.9 + ms * 0.1
-        base = self._base_interval()
+        base = self.base(ps)
         if base > 0 and ps.interval > base and time.monotonic() - ps.last_flood > CALM_AFTER:
             ps.interval = max(base, ps.interval * 0.97)  # slowly back to the configured pace
         values: dict = {'checks_day': today, 'checks_today': ps.checks_today, 'last_used_at': _now()}
@@ -344,7 +380,7 @@ class SessionPool:
         ps.last_flood = mono
         ps.floods.append(mono)
         metrics.bump('flood')
-        base = self._base_interval()
+        base = self.base(ps)
         if base > 0:
             ps.interval = min(MAX_INTERVAL, max(base, ps.interval) * 1.5)
         until = _now() + timedelta(seconds=int(seconds * 1.05) + 1)
@@ -378,11 +414,11 @@ class SessionPool:
             log.exception('failed to persist session %s state', sid)
 
     def _per_hour(self, p: PoolSession, now: datetime) -> int:
-        cap = self.s.session_daily_cap
+        cap = self.cap(p)
         if p.dead or (p.cooldown_until and p.cooldown_until > now):
             return 0
         left = cap - (p.checks_today if p.checks_day == now.date() else 0)
-        interval = max(self._base_interval(), p.interval)
+        interval = max(self.base(p), p.interval)
         per_hour = int(3600 / interval) if interval > 0 else left
         if p.burst > 0:
             per_hour = min(per_hour, int(p._tokens() + p.refill * 3600))
@@ -398,7 +434,10 @@ class SessionPool:
         return [
             {
                 'id': p.id,
-                'interval': round(max(self._base_interval(), p.interval), 2),
+                'interval': round(max(self.base(p), p.interval), 2),
+                'cap': self.cap(p),
+                'probe': p.probe,
+                'checks_today': p.checks_today if p.checks_day == now.date() else 0,
                 'tokens': None if p.burst <= 0 else round(p._tokens(), 1),
                 'per_hour': self._per_hour(p, now),
                 'calls': p.calls,

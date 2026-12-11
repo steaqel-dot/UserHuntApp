@@ -221,7 +221,10 @@ class UsernameState(Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     checked_at: Mapped[datetime] = mapped_column(TS)
 
-    __table_args__ = (Index('ix_usernames_last_check_id', 'last_check_id'),)
+    __table_args__ = (
+        Index('ix_usernames_last_check_id', 'last_check_id'),
+        Index('ix_usernames_status_checked', 'last_status', 'checked_at'),  # learning, the free-name stock
+    )
 
 
 class FragmentLot(Base):

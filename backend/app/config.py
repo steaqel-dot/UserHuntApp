@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     search_parallel: int = 6  # names one auto search checks at the same time
     search_hold_hours: int = 24  # a name a search found free is not handed to other users for this long
     fragment_index_minutes: int = 30  # how often the Fragment lot index is refreshed (0 = off)
+    # free-name stock: idle account budget checks likely names ahead; a search re-checks them first
+    warm_target: int = 2000  # fresh free names to keep in stock (0 = off)
+    warm_fresh_hours: int = 6  # a stock name older than this is not used
+    # limit probe: the newest PROBE_SESSIONS accounts look for Telegram's real limits, step by step
+    probe_sessions: int = 1  # 0 = off
+    probe_min_interval: float = 2.0
+    probe_max_cap: int = 800
+    probe_step_minutes: int = 60
     check_cache_ttl: int = 60
     fragment_cache_ttl: int = 600
     fragment_timeout: float = 10.0

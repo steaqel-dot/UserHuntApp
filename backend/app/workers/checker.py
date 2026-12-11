@@ -16,6 +16,7 @@ import asyncio
 import json
 import logging
 import os
+import random
 import signal
 import time
 import uuid
@@ -42,14 +43,15 @@ from app.db.models import (
 )
 from app.db.session import sessionmaker
 from app.redis import QUEUE_FAST, QUEUE_SLOW, get_redis, redis_settings
-from app.services import billing, learning, lot_index, metrics, notifier, records
+from app.services import billing, learning, lot_index, metrics, notifier, probe, records, stock
 from app.services.checker import Checker, CheckerUnavailable, Outcome
 from app.services.fragment import FragmentClient
-from app.services.generator import Spec, arm_of, resume
+from app.services.generator import Spec, arm_of, candidates, resume
 from app.services.session_pool import (
     PRIORITY_MANUAL,
     PRIORITY_MONITOR,
     PRIORITY_SEARCH,
+    PRIORITY_WARM,
     SessionPool,
 )
 from app.services.tme import TmeClient
@@ -64,6 +66,7 @@ class State:
     tme: TmeClient
     next_prune: float = 0.0  # monotonic time of the next check-log cleanup
     next_lots: float = 0.0  # monotonic time of the next Fragment lot index refresh
+    probe: list = []  # last report of the limit probe
 
 
 S = State()
@@ -162,7 +165,7 @@ async def run_search(ctx, job_id: str):
 RECENT_KEEP = 8
 BLOCK = 48  # names ranked together; must stay below 63 (one bit each in SearchJob.done_mask)
 PAID_WEIGHT = 2.0  # searches of users who ever bought stars get twice the share of the accounts
-HOLD_KEY = 'hold:{}'
+HOLD_KEY = stock.HOLD_KEY
 
 
 async def _search_weight(db, user_id: int) -> float:
@@ -205,6 +208,7 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
         stream = resume(job.seed, spec, job.cursor)
         category = spec.category
         lots = set(spec.lots)
+        first = lots | set(spec.warm)  # listed lots and stock names keep their order and go first
         flow = f'search:{job.id}'
         weight = await _search_weight(db, job.user_id)
         model = await _model(db, redis)
@@ -259,7 +263,7 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
                     todo.append((i, u))
             # Smart ranking: listed Fragment lots first (in their order), then the names most likely
             # to be free (and rarer-looking) first. Order only: every name is still really checked.
-            todo.sort(key=lambda t: (0, t[0]) if t[1] in lots else (1, -learning.rank_key(model, t[1]) if model else 0.0, t[0]))
+            todo.sort(key=lambda t: (0, t[0]) if t[1] in first else (1, -learning.rank_key(model, t[1]) if model else 0.0, t[0]))
             job.done_mask = mask
             job.heartbeat_at = _now()
             await db.commit()
@@ -310,6 +314,8 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
                         db.add(SearchResult(job_id=job.id, position=job.found, username=u, check_id=chk.id))
                         job.found += 1
                         metrics.bump('found')
+                        if u in spec.warm:
+                            metrics.bump('stock_used')
                         try:
                             await redis.set(HOLD_KEY.format(u), job.user_id, nx=True, ex=hold_ttl)
                         except Exception:  # noqa: BLE001 — the hold is a courtesy
@@ -371,6 +377,70 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
                         else tr['search_empty'].format(n=back, balance=user.balance)
                     )
                     await notifier.send(user.id, text, user.language)
+
+
+# ---------------------------------------------------------------- free-name stock
+class _Stock:
+    size: int = 0
+    size_at: float = 0.0
+
+
+async def warm_once() -> int:
+    """Checks a few likely names with budget nobody else wants. Returns how many were checked."""
+    s = get_settings()
+    if s.warm_target <= 0 or not S.pool.has_spare():
+        return 0
+    redis = S.checker.redis or await get_redis()
+    async with sessionmaker()() as db:
+        if time.monotonic() - _Stock.size_at > 60:
+            _Stock.size, _Stock.size_at = await stock.size(db), time.monotonic()
+        if _Stock.size >= s.warm_target:
+            return 0
+        spec = await stock.demand_spec(db)
+        names: list[str] = []
+        for u in candidates(random.SystemRandom().randrange(1, 2**62), spec):
+            names.append(u)
+            if len(names) >= BLOCK:
+                break
+        known = set(
+            (
+                await db.execute(
+                    select(UsernameState.username).where(UsernameState.username.in_(names), UsernameState.checked_at > _now() - SKIP_KNOWN_FOR)
+                )
+            ).scalars()
+        ) if names else set()
+        model = await _model(db, redis)
+    held = await _held_by_others(redis, names, 0)  # user 0: every hold counts
+    todo = [u for u in names if u not in known and u not in held]
+    todo.sort(key=lambda u: -learning.rank_key(model, u) if model else 0.0)
+    done = 0
+    for u in todo[:6]:
+        try:
+            out = await S.checker.check(u, PRIORITY_WARM, with_fragment=False, max_wait=2, prefilter=True, flow='warm')
+        except CheckerUnavailable:
+            break  # the spare budget is gone: back to waiting
+        async with sessionmaker()() as db:
+            await records.record(db, out)
+            await db.commit()
+        done += 1
+        metrics.bump('warm_checks')
+        if out.status == 'free':
+            metrics.bump('warm_free')
+            _Stock.size += 1
+        await asyncio.sleep(0.3)  # gentle on the public t.me pages the pre-filter reads
+    return done
+
+
+async def warm_loop():
+    while True:
+        try:
+            n = await warm_once()
+            await asyncio.sleep(1 if n else 30)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            log.exception('free-name stock iteration failed')
+            await asyncio.sleep(60)
 
 
 # ---------------------------------------------------------------- monitoring
@@ -600,6 +670,10 @@ async def maintenance_once():
             log.exception('fragment lot index refresh failed')
     await S.pool.reload()
     redis = await get_redis()
+    try:
+        S.probe = await probe.tick(S.pool, redis)
+    except Exception:  # noqa: BLE001 — the probe is an experiment; checking goes on without it
+        log.exception('limit probe failed')
     await metrics.flush(redis)
     live = S.pool.live()
     hour = metrics.summary(await metrics.window(redis, 60), 60)
@@ -611,6 +685,8 @@ async def maintenance_once():
                 'capacity_per_hour': S.pool.capacity_per_hour(),
                 'live_sessions': len(live),
                 'queue': S.pool.queue(),
+                'probe': S.probe,
+                'stock': _Stock.size,
                 'sessions': S.pool.snapshot(),
                 'hour': hour,
                 # share of a search's names that needed an account in the last hour (for the ETA)
@@ -711,6 +787,7 @@ async def main():
         asyncio.create_task(slow.async_run()),
         asyncio.create_task(monitor_loop()),
         asyncio.create_task(maintenance_loop()),
+        asyncio.create_task(warm_loop()),
     ]
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

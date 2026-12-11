@@ -1,0 +1,2762 @@
+{
+"bakery": {
+"aliases": [
+"выпечка",
+"пекарня",
+"хлеб",
+"булочка",
+"круассан",
+"торт",
+"bread",
+"bakery",
+"cake"
+],
+"words": [
+"bread",
+"bake",
+"bun",
+"dough",
+"crust",
+"flour",
+"oven",
+"loaf",
+"rye",
+"croissant",
+"bagel",
+"muffin",
+"baker",
+"crumb",
+"yeast"
+]
+},
+"chocolate": {
+"aliases": [
+"шоколад",
+"какао",
+"cocoa",
+"choco"
+],
+"words": [
+"choco",
+"cocoa",
+"cacao",
+"truffle",
+"praline",
+"fudge",
+"ganache",
+"bonbon",
+"bar",
+"nib",
+"velvet",
+"dark",
+"milk"
+]
+},
+"wine": {
+"aliases": [
+"вино",
+"винодельня",
+"сомелье",
+"wine",
+"vino"
+],
+"words": [
+"wine",
+"vino",
+"vine",
+"grape",
+"cork",
+"cellar",
+"rose",
+"merlot",
+"cabernet",
+"sommelier",
+"barrel",
+"sip",
+"toast",
+"vintage"
+]
+},
+"beer": {
+"aliases": [
+"пиво",
+"пивоварня",
+"beer",
+"brewery"
+],
+"words": [
+"beer",
+"brew",
+"hop",
+"malt",
+"ale",
+"lager",
+"stout",
+"foam",
+"pint",
+"tap",
+"barrel",
+"craft",
+"wheat"
+]
+},
+"cocktail": {
+"aliases": [
+"коктейль",
+"бар",
+"бармен",
+"cocktail",
+"bar"
+],
+"words": [
+"cocktail",
+"mix",
+"shaker",
+"bar",
+"lime",
+"mint",
+"mojito",
+"spritz",
+"tonic",
+"ice",
+"zest",
+"neon",
+"lounge"
+]
+},
+"sushi": {
+"aliases": [
+"суши",
+"роллы",
+"япония",
+"sushi",
+"japan"
+],
+"words": [
+"sushi",
+"roll",
+"maki",
+"nori",
+"wasabi",
+"sake",
+"tuna",
+"salmon",
+"tokyo",
+"sakura",
+"ramen",
+"miso",
+"umami"
+]
+},
+"burger": {
+"aliases": [
+"бургер",
+"фастфуд",
+"burger",
+"fastfood"
+],
+"words": [
+"burger",
+"patty",
+"bun",
+"grill",
+"cheese",
+"fries",
+"smash",
+"bacon",
+"diner",
+"sauce",
+"bite",
+"stack"
+]
+},
+"vegan": {
+"aliases": [
+"веган",
+"вегетарианство",
+"растительный",
+"vegan",
+"plant"
+],
+"words": [
+"vegan",
+"plant",
+"green",
+"leaf",
+"veggie",
+"sprout",
+"kale",
+"bean",
+"seed",
+"root",
+"herb",
+"fresh"
+]
+},
+"fruit": {
+"aliases": [
+"фрукты",
+"ягоды",
+"fruit",
+"berry"
+],
+"words": [
+"fruit",
+"berry",
+"mango",
+"peach",
+"cherry",
+"lemon",
+"lime",
+"apple",
+"melon",
+"kiwi",
+"plum",
+"grape",
+"citrus"
+]
+},
+"cooking": {
+"aliases": [
+"кулинария",
+"готовка",
+"повар",
+"рецепт",
+"cook",
+"chef",
+"recipe"
+],
+"words": [
+"chef",
+"cook",
+"recipe",
+"kitchen",
+"spice",
+"salt",
+"pan",
+"grill",
+"dish",
+"taste",
+"flavor",
+"fork",
+"spoon"
+]
+},
+"flowers": {
+"aliases": [
+"цветы",
+"флорист",
+"букет",
+"розы",
+"flowers",
+"florist"
+],
+"words": [
+"flora",
+"bloom",
+"petal",
+"rose",
+"tulip",
+"lily",
+"peony",
+"iris",
+"lotus",
+"daisy",
+"orchid",
+"bouquet",
+"garden"
+]
+},
+"garden": {
+"aliases": [
+"сад",
+"огород",
+"дача",
+"растения",
+"garden",
+"plants"
+],
+"words": [
+"garden",
+"grow",
+"seed",
+"sprout",
+"soil",
+"leaf",
+"root",
+"bloom",
+"green",
+"yard",
+"herb",
+"moss",
+"fern"
+]
+},
+"forest": {
+"aliases": [
+"лес",
+"деревья",
+"тайга",
+"forest",
+"woods"
+],
+"words": [
+"forest",
+"wood",
+"pine",
+"oak",
+"birch",
+"moss",
+"fern",
+"grove",
+"timber",
+"wild",
+"deer",
+"owl",
+"taiga"
+]
+},
+"mountains": {
+"aliases": [
+"горы",
+"альпинизм",
+"вершина",
+"mountain",
+"peak",
+"alps"
+],
+"words": [
+"peak",
+"summit",
+"alp",
+"ridge",
+"rock",
+"cliff",
+"trail",
+"climb",
+"snow",
+"altai",
+"everest",
+"stone"
+]
+},
+"river": {
+"aliases": [
+"река",
+"озеро",
+"вода",
+"river",
+"lake",
+"water"
+],
+"words": [
+"river",
+"lake",
+"stream",
+"creek",
+"wave",
+"flow",
+"aqua",
+"delta",
+"brook",
+"rapid",
+"splash"
+]
+},
+"sky": {
+"aliases": [
+"небо",
+"облака",
+"sky",
+"cloud"
+],
+"words": [
+"sky",
+"cloud",
+"azure",
+"blue",
+"air",
+"breeze",
+"horizon",
+"zenith",
+"nimbus",
+"cirrus",
+"aero"
+]
+},
+"weather": {
+"aliases": [
+"погода",
+"дождь",
+"гроза",
+"шторм",
+"weather",
+"rain",
+"storm"
+],
+"words": [
+"rain",
+"storm",
+"thunder",
+"bolt",
+"mist",
+"fog",
+"drizzle",
+"sunny",
+"breeze",
+"gale",
+"frost",
+"cloud"
+]
+},
+"winter": {
+"aliases": [
+"зима",
+"снег",
+"мороз",
+"winter",
+"snow"
+],
+"words": [
+"winter",
+"snow",
+"frost",
+"flake",
+"ice",
+"chill",
+"polar",
+"sled",
+"blizzard",
+"yeti",
+"cozy"
+]
+},
+"summer": {
+"aliases": [
+"лето",
+"пляж",
+"отпуск",
+"summer",
+"beach"
+],
+"words": [
+"summer",
+"sun",
+"beach",
+"wave",
+"sand",
+"surf",
+"palm",
+"tan",
+"coral",
+"lagoon",
+"tropic"
+]
+},
+"autumn": {
+"aliases": [
+"осень",
+"листопад",
+"autumn",
+"fall"
+],
+"words": [
+"autumn",
+"fall",
+"leaf",
+"maple",
+"amber",
+"rust",
+"harvest",
+"pumpkin",
+"acorn",
+"cozy"
+]
+},
+"spring": {
+"aliases": [
+"весна",
+"spring"
+],
+"words": [
+"spring",
+"bloom",
+"blossom",
+"bud",
+"fresh",
+"green",
+"sprout",
+"april",
+"may",
+"tulip"
+]
+},
+"night": {
+"aliases": [
+"ночь",
+"полночь",
+"night",
+"midnight"
+],
+"words": [
+"night",
+"midnight",
+"moon",
+"star",
+"dusk",
+"dark",
+"noir",
+"owl",
+"dream",
+"neon",
+"luna"
+]
+},
+"moon": {
+"aliases": [
+"луна",
+"лунный",
+"moon",
+"luna"
+],
+"words": [
+"moon",
+"luna",
+"lunar",
+"crescent",
+"orbit",
+"tide",
+"eclipse",
+"selene",
+"halo",
+"night"
+]
+},
+"sun": {
+"aliases": [
+"солнце",
+"солнечный",
+"sun",
+"solar"
+],
+"words": [
+"sun",
+"solar",
+"sol",
+"sunny",
+"ray",
+"beam",
+"dawn",
+"shine",
+"helio",
+"aurora",
+"glow"
+]
+},
+"stars": {
+"aliases": [
+"звезды",
+"звезда",
+"созвездие",
+"star",
+"stars"
+],
+"words": [
+"star",
+"stella",
+"astro",
+"nova",
+"comet",
+"cosmo",
+"orbit",
+"galaxy",
+"spark",
+"twinkle",
+"sirius",
+"vega"
+]
+},
+"ocean": {
+"aliases": [
+"океан",
+"море",
+"волна",
+"ocean",
+"sea",
+"wave"
+],
+"words": [
+"ocean",
+"sea",
+"wave",
+"tide",
+"reef",
+"coral",
+"pearl",
+"marine",
+"deep",
+"blue",
+"abyss",
+"shore"
+]
+},
+"fish": {
+"aliases": [
+"рыбалка",
+"рыба",
+"fishing",
+"fish"
+],
+"words": [
+"fish",
+"bait",
+"hook",
+"reel",
+"catch",
+"pike",
+"carp",
+"trout",
+"cast",
+"lure",
+"tackle"
+]
+},
+"birds": {
+"aliases": [
+"птицы",
+"птица",
+"bird",
+"birds"
+],
+"words": [
+"bird",
+"wing",
+"feather",
+"nest",
+"hawk",
+"eagle",
+"raven",
+"robin",
+"swift",
+"sparrow",
+"crow",
+"owl"
+]
+},
+"horse": {
+"aliases": [
+"лошадь",
+"конь",
+"конный",
+"horse"
+],
+"words": [
+"horse",
+"pony",
+"mare",
+"stallion",
+"saddle",
+"gallop",
+"hoof",
+"mane",
+"derby",
+"ranch"
+]
+},
+"fox": {
+"aliases": [
+"лиса",
+"лисица",
+"fox"
+],
+"words": [
+"fox",
+"vixen",
+"kitsune",
+"foxy",
+"rusty",
+"sly",
+"tail",
+"den",
+"ember"
+]
+},
+"bear": {
+"aliases": [
+"медведь",
+"мишка",
+"bear"
+],
+"words": [
+"bear",
+"bruin",
+"grizzly",
+"teddy",
+"cub",
+"honey",
+"paw",
+"polar"
+]
+},
+"tiger": {
+"aliases": [
+"тигр",
+"лев",
+"большие кошки",
+"tiger",
+"lion"
+],
+"words": [
+"tiger",
+"lion",
+"leo",
+"panther",
+"jaguar",
+"lynx",
+"puma",
+"stripe",
+"roar",
+"mane"
+]
+},
+"dragon": {
+"aliases": [
+"дракон",
+"драконы",
+"dragon"
+],
+"words": [
+"dragon",
+"drake",
+"wyrm",
+"wyvern",
+"fire",
+"scale",
+"ember",
+"claw",
+"serpent",
+"hoard"
+]
+},
+"unicorn": {
+"aliases": [
+"единорог",
+"unicorn"
+],
+"words": [
+"unicorn",
+"horn",
+"rainbow",
+"pony",
+"magic",
+"sparkle",
+"myth",
+"dream"
+]
+},
+"insects": {
+"aliases": [
+"бабочка",
+"пчела",
+"жук",
+"butterfly",
+"bee"
+],
+"words": [
+"bee",
+"buzz",
+"honey",
+"hive",
+"butterfly",
+"moth",
+"beetle",
+"firefly",
+"wing",
+"flutter"
+]
+},
+"pets": {
+"aliases": [
+"питомцы",
+"животные",
+"зоо",
+"pets",
+"animals",
+"zoo"
+],
+"words": [
+"pet",
+"paw",
+"fur",
+"tail",
+"pup",
+"kitty",
+"bunny",
+"hamster",
+"parrot",
+"fluffy",
+"cuddle"
+]
+},
+"robot": {
+"aliases": [
+"робот",
+"роботы",
+"андроид",
+"robot",
+"android"
+],
+"words": [
+"robot",
+"bot",
+"droid",
+"android",
+"mech",
+"cyborg",
+"servo",
+"circuit",
+"unit",
+"automaton"
+]
+},
+"cyber": {
+"aliases": [
+"кибер",
+"киберпанк",
+"хакер",
+"cyber",
+"hacker",
+"cyberpunk"
+],
+"words": [
+"cyber",
+"hack",
+"neon",
+"glitch",
+"matrix",
+"proxy",
+"root",
+"shell",
+"byte",
+"grid",
+"synth"
+]
+},
+"data": {
+"aliases": [
+"данные",
+"аналитика",
+"data",
+"analytics"
+],
+"words": [
+"data",
+"stat",
+"chart",
+"graph",
+"metric",
+"query",
+"table",
+"insight",
+"pixel",
+"sigma"
+]
+},
+"cloud": {
+"aliases": [
+"облако",
+"сервер",
+"хостинг",
+"server",
+"hosting"
+],
+"words": [
+"cloud",
+"server",
+"host",
+"node",
+"stack",
+"cluster",
+"deploy",
+"edge",
+"core",
+"rack"
+]
+},
+"mobile": {
+"aliases": [
+"телефон",
+"смартфон",
+"приложение",
+"app",
+"phone",
+"mobile"
+],
+"words": [
+"app",
+"phone",
+"mobile",
+"tap",
+"swipe",
+"screen",
+"pocket",
+"ping",
+"push",
+"widget"
+]
+},
+"internet": {
+"aliases": [
+"интернет",
+"сеть",
+"веб",
+"internet",
+"web",
+"net"
+],
+"words": [
+"web",
+"net",
+"link",
+"surf",
+"site",
+"page",
+"online",
+"wifi",
+"byte",
+"ping"
+]
+},
+"telegram": {
+"aliases": [
+"телеграм",
+"телега",
+"мессенджер",
+"telegram",
+"tg"
+],
+"words": [
+"gram",
+"tele",
+"chat",
+"channel",
+"bot",
+"sticker",
+"msg",
+"post",
+"ping",
+"inbox"
+]
+},
+"gaming": {
+"aliases": [
+"геймер",
+"киберспорт",
+"стрим",
+"gamer",
+"esports",
+"stream"
+],
+"words": [
+"gamer",
+"play",
+"pixel",
+"quest",
+"level",
+"boss",
+"loot",
+"raid",
+"clutch",
+"frag",
+"streak"
+]
+},
+"minecraft": {
+"aliases": [
+"майнкрафт",
+"блоки",
+"minecraft"
+],
+"words": [
+"craft",
+"block",
+"mine",
+"pixel",
+"creeper",
+"ore",
+"pickaxe",
+"build",
+"cube",
+"biome"
+]
+},
+"chess": {
+"aliases": [
+"шахматы",
+"chess"
+],
+"words": [
+"chess",
+"king",
+"queen",
+"rook",
+"bishop",
+"knight",
+"pawn",
+"mate",
+"gambit",
+"castle"
+]
+},
+"cards": {
+"aliases": [
+"карты",
+"покер",
+"poker",
+"cards"
+],
+"words": [
+"poker",
+"ace",
+"king",
+"queen",
+"jack",
+"joker",
+"deck",
+"chip",
+"bluff",
+"flush",
+"royal"
+]
+},
+"casino": {
+"aliases": [
+"казино",
+"удача",
+"везение",
+"casino",
+"luck",
+"lucky"
+],
+"words": [
+"luck",
+"lucky",
+"jackpot",
+"spin",
+"dice",
+"chip",
+"roulette",
+"slot",
+"fortune",
+"ace"
+]
+},
+"puzzle": {
+"aliases": [
+"головоломка",
+"пазл",
+"puzzle",
+"riddle"
+],
+"words": [
+"puzzle",
+"riddle",
+"maze",
+"logic",
+"piece",
+"clue",
+"quiz",
+"enigma",
+"cipher"
+]
+},
+"cinema": {
+"aliases": [
+"кино",
+"фильм",
+"сериал",
+"cinema",
+"movie",
+"film"
+],
+"words": [
+"cinema",
+"movie",
+"film",
+"reel",
+"scene",
+"frame",
+"screen",
+"cast",
+"premiere",
+"popcorn"
+]
+},
+"theatre": {
+"aliases": [
+"театр",
+"сцена",
+"актер",
+"theatre",
+"stage"
+],
+"words": [
+"stage",
+"drama",
+"scene",
+"act",
+"play",
+"curtain",
+"mask",
+"role",
+"encore"
+]
+},
+"dance": {
+"aliases": [
+"танцы",
+"танец",
+"балет",
+"dance",
+"ballet"
+],
+"words": [
+"dance",
+"ballet",
+"tango",
+"salsa",
+"groove",
+"step",
+"spin",
+"rhythm",
+"move",
+"twirl"
+]
+},
+"guitar": {
+"aliases": [
+"гитара",
+"гитарист",
+"guitar"
+],
+"words": [
+"guitar",
+"riff",
+"chord",
+"string",
+"fret",
+"strum",
+"solo",
+"amp",
+"acoustic"
+]
+},
+"piano": {
+"aliases": [
+"пианино",
+"рояль",
+"piano"
+],
+"words": [
+"piano",
+"keys",
+"note",
+"chord",
+"melody",
+"sonata",
+"tempo",
+"forte",
+"grand"
+]
+},
+"rap": {
+"aliases": [
+"рэп",
+"хипхоп",
+"rap",
+"hiphop"
+],
+"words": [
+"rap",
+"hiphop",
+"beat",
+"flow",
+"bars",
+"rhyme",
+"mic",
+"cypher",
+"drip",
+"trap"
+]
+},
+"rock": {
+"aliases": [
+"рок",
+"металл",
+"rock",
+"metal"
+],
+"words": [
+"rock",
+"metal",
+"riff",
+"amp",
+"loud",
+"stage",
+"punk",
+"grunge",
+"roll"
+]
+},
+"dj": {
+"aliases": [
+"диджей",
+"электроника",
+"техно",
+"dj",
+"techno",
+"edm"
+],
+"words": [
+"dj",
+"beat",
+"bass",
+"drop",
+"mix",
+"techno",
+"house",
+"rave",
+"vinyl",
+"deck"
+]
+},
+"poetry": {
+"aliases": [
+"стихи",
+"поэзия",
+"поэт",
+"poetry",
+"poem"
+],
+"words": [
+"poem",
+"verse",
+"rhyme",
+"ode",
+"muse",
+"lyric",
+"stanza",
+"sonnet",
+"quill"
+]
+},
+"writing": {
+"aliases": [
+"писатель",
+"блог",
+"текст",
+"writer",
+"blog"
+],
+"words": [
+"write",
+"pen",
+"ink",
+"word",
+"story",
+"draft",
+"page",
+"quill",
+"note",
+"script"
+]
+},
+"school": {
+"aliases": [
+"школа",
+"учеба",
+"студент",
+"школьник",
+"school",
+"student"
+],
+"words": [
+"school",
+"class",
+"study",
+"lesson",
+"exam",
+"grade",
+"campus",
+"pupil",
+"note"
+]
+},
+"science": {
+"aliases": [
+"наука",
+"ученый",
+"физика",
+"химия",
+"science"
+],
+"words": [
+"science",
+"lab",
+"atom",
+"quark",
+"ion",
+"formula",
+"theory",
+"proton",
+"neutron"
+]
+},
+"math": {
+"aliases": [
+"математика",
+"цифры",
+"math"
+],
+"words": [
+"math",
+"sigma",
+"delta",
+"pi",
+"prime",
+"vector",
+"matrix",
+"sum",
+"digit"
+]
+},
+"history": {
+"aliases": [
+"история",
+"древность",
+"history"
+],
+"words": [
+"history",
+"ancient",
+"era",
+"epoch",
+"relic",
+"legend",
+"saga",
+"empire",
+"chronicle"
+]
+},
+"medicine": {
+"aliases": [
+"медицина",
+"врач",
+"доктор",
+"medic",
+"doctor"
+],
+"words": [
+"medic",
+"doctor",
+"care",
+"pulse",
+"cure",
+"clinic",
+"dose",
+"heal",
+"nurse"
+]
+},
+"psychology": {
+"aliases": [
+"психология",
+"психолог",
+"mind"
+],
+"words": [
+"mind",
+"psyche",
+"soul",
+"calm",
+"focus",
+"ego",
+"aura",
+"insight",
+"therapy"
+]
+},
+"yoga": {
+"aliases": [
+"йога",
+"медитация",
+"yoga",
+"meditation"
+],
+"words": [
+"yoga",
+"zen",
+"om",
+"lotus",
+"chakra",
+"breath",
+"calm",
+"asana",
+"mantra",
+"flow"
+]
+},
+"spa": {
+"aliases": [
+"спа",
+"массаж",
+"релакс",
+"spa",
+"relax"
+],
+"words": [
+"spa",
+"relax",
+"calm",
+"oil",
+"aroma",
+"bliss",
+"salt",
+"steam",
+"glow"
+]
+},
+"makeup": {
+"aliases": [
+"макияж",
+"косметика",
+"makeup",
+"cosmetics"
+],
+"words": [
+"makeup",
+"lash",
+"brow",
+"gloss",
+"blush",
+"glow",
+"lip",
+"shade",
+"palette"
+]
+},
+"nails": {
+"aliases": [
+"ногти",
+"маникюр",
+"nails",
+"manicure"
+],
+"words": [
+"nail",
+"mani",
+"polish",
+"gloss",
+"gel",
+"lacquer",
+"tip",
+"shine"
+]
+},
+"hair": {
+"aliases": [
+"волосы",
+"парикмахер",
+"барбер",
+"hair",
+"barber"
+],
+"words": [
+"hair",
+"barber",
+"cut",
+"fade",
+"curl",
+"braid",
+"style",
+"comb",
+"blade"
+]
+},
+"jewelry": {
+"aliases": [
+"украшения",
+"ювелир",
+"кольцо",
+"jewelry",
+"ring"
+],
+"words": [
+"jewel",
+"gem",
+"ring",
+"pearl",
+"gold",
+"silver",
+"diamond",
+"ruby",
+"charm"
+]
+},
+"perfume": {
+"aliases": [
+"парфюм",
+"духи",
+"аромат",
+"perfume",
+"scent"
+],
+"words": [
+"scent",
+"aroma",
+"perfume",
+"musk",
+"amber",
+"oud",
+"note",
+"mist"
+]
+},
+"shoes": {
+"aliases": [
+"обувь",
+"кроссовки",
+"sneakers",
+"shoes"
+],
+"words": [
+"sneaker",
+"shoe",
+"kick",
+"sole",
+"lace",
+"boot",
+"drop",
+"hype"
+]
+},
+"streetwear": {
+"aliases": [
+"стритвир",
+"одежда",
+"шмот",
+"streetwear",
+"clothes"
+],
+"words": [
+"hype",
+"drip",
+"fit",
+"wear",
+"thread",
+"drop",
+"street",
+"merch",
+"tee",
+"hoodie"
+]
+},
+"luxury": {
+"aliases": [
+"роскошь",
+"люкс",
+"премиум",
+"luxury",
+"premium",
+"vip"
+],
+"words": [
+"lux",
+"luxe",
+"vip",
+"elite",
+"prime",
+"royal",
+"gold",
+"velvet",
+"grand"
+]
+},
+"money2": {
+"aliases": [
+"инвестиции",
+"трейдинг",
+"биржа",
+"invest",
+"trading"
+],
+"words": [
+"invest",
+"trade",
+"stock",
+"bull",
+"bear",
+"chart",
+"profit",
+"yield",
+"fund",
+"asset"
+]
+},
+"bank": {
+"aliases": [
+"банк",
+"финансы",
+"bank",
+"finance"
+],
+"words": [
+"bank",
+"fin",
+"cash",
+"coin",
+"vault",
+"credit",
+"pay",
+"fund",
+"ledger"
+]
+},
+"realty": {
+"aliases": [
+"недвижимость",
+"квартира",
+"дом",
+"realty",
+"home",
+"house"
+],
+"words": [
+"home",
+"house",
+"loft",
+"nest",
+"key",
+"roof",
+"estate",
+"villa",
+"casa"
+]
+},
+"interior": {
+"aliases": [
+"интерьер",
+"дизайн интерьера",
+"мебель",
+"interior",
+"furniture"
+],
+"words": [
+"decor",
+"loft",
+"nest",
+"room",
+"space",
+"wood",
+"linen",
+"cozy"
+]
+},
+"build": {
+"aliases": [
+"стройка",
+"ремонт",
+"строительство",
+"build",
+"repair"
+],
+"words": [
+"build",
+"brick",
+"block",
+"tool",
+"craft",
+"frame",
+"forge",
+"fix"
+]
+},
+"auto": {
+"aliases": [
+"автосервис",
+"тюнинг",
+"tuning",
+"garage"
+],
+"words": [
+"garage",
+"tune",
+"turbo",
+"drift",
+"rev",
+"motor",
+"piston",
+"gear",
+"torque"
+]
+},
+"racing": {
+"aliases": [
+"гонки",
+"формула",
+"race",
+"racing"
+],
+"words": [
+"race",
+"racer",
+"lap",
+"pit",
+"turbo",
+"nitro",
+"grid",
+"podium",
+"speed"
+]
+},
+"bike": {
+"aliases": [
+"велосипед",
+"велоспорт",
+"bike",
+"cycling"
+],
+"words": [
+"bike",
+"cycle",
+"pedal",
+"wheel",
+"ride",
+"spoke",
+"trail",
+"chain"
+]
+},
+"aviation": {
+"aliases": [
+"авиация",
+"самолет",
+"пилот",
+"aviation",
+"plane",
+"pilot"
+],
+"words": [
+"pilot",
+"plane",
+"jet",
+"wing",
+"aero",
+"sky",
+"flight",
+"runway",
+"cockpit"
+]
+},
+"train": {
+"aliases": [
+"поезд",
+"железная дорога",
+"train",
+"railway"
+],
+"words": [
+"train",
+"rail",
+"track",
+"express",
+"metro",
+"station",
+"loco"
+]
+},
+"ships": {
+"aliases": [
+"корабль",
+"яхта",
+"моряк",
+"ship",
+"yacht",
+"sailor"
+],
+"words": [
+"ship",
+"yacht",
+"sail",
+"anchor",
+"harbor",
+"captain",
+"deck",
+"mast"
+]
+},
+"army": {
+"aliases": [
+"армия",
+"военный",
+"солдат",
+"army",
+"military"
+],
+"words": [
+"army",
+"squad",
+"unit",
+"ranger",
+"scout",
+"tactic",
+"alpha",
+"bravo"
+]
+},
+"police": {
+"aliases": [
+"детектив",
+"сыщик",
+"шпион",
+"detective",
+"spy"
+],
+"words": [
+"detective",
+"spy",
+"agent",
+"clue",
+"case",
+"noir",
+"sleuth",
+"cipher"
+]
+},
+"pirates": {
+"aliases": [
+"пираты",
+"пират",
+"pirate"
+],
+"words": [
+"pirate",
+"captain",
+"parrot",
+"treasure",
+"anchor",
+"skull",
+"sail",
+"rum"
+]
+},
+"knights": {
+"aliases": [
+"рыцарь",
+"рыцари",
+"средневековье",
+"knight",
+"medieval"
+],
+"words": [
+"knight",
+"sword",
+"shield",
+"armor",
+"castle",
+"lance",
+"crest",
+"valor"
+]
+},
+"vikings": {
+"aliases": [
+"викинги",
+"викинг",
+"viking"
+],
+"words": [
+"viking",
+"norse",
+"odin",
+"thor",
+"rune",
+"axe",
+"saga",
+"valhalla"
+]
+},
+"samurai": {
+"aliases": [
+"самурай",
+"ниндзя",
+"samurai",
+"ninja"
+],
+"words": [
+"samurai",
+"ninja",
+"katana",
+"ronin",
+"shogun",
+"bushido",
+"blade",
+"dojo"
+]
+},
+"greek": {
+"aliases": [
+"мифология",
+"греция",
+"боги",
+"mythology",
+"greek",
+"gods"
+],
+"words": [
+"zeus",
+"apollo",
+"hermes",
+"athena",
+"titan",
+"olymp",
+"atlas",
+"myth"
+]
+},
+"angel": {
+"aliases": [
+"ангел",
+"ангелы",
+"angel"
+],
+"words": [
+"angel",
+"halo",
+"wing",
+"seraph",
+"grace",
+"heaven",
+"saint"
+]
+},
+"demon": {
+"aliases": [
+"демон",
+"дьявол",
+"ад",
+"demon",
+"devil",
+"hell"
+],
+"words": [
+"demon",
+"devil",
+"hell",
+"inferno",
+"shade",
+"abyss",
+"hex"
+]
+},
+"witch": {
+"aliases": [
+"ведьма",
+"колдовство",
+"witch"
+],
+"words": [
+"witch",
+"hex",
+"spell",
+"potion",
+"broom",
+"coven",
+"rune",
+"moon"
+]
+},
+"ghost": {
+"aliases": [
+"призрак",
+"привидение",
+"хоррор",
+"ghost",
+"horror"
+],
+"words": [
+"ghost",
+"spook",
+"phantom",
+"shade",
+"spirit",
+"haunt",
+"eerie"
+]
+},
+"zombie": {
+"aliases": [
+"зомби",
+"апокалипсис",
+"zombie"
+],
+"words": [
+"zombie",
+"undead",
+"brain",
+"horde",
+"bite",
+"rot",
+"apocalypse"
+]
+},
+"alien": {
+"aliases": [
+"пришелец",
+"инопланетянин",
+"нло",
+"alien",
+"ufo"
+],
+"words": [
+"alien",
+"ufo",
+"martian",
+"orbit",
+"probe",
+"xeno",
+"cosmic",
+"beam"
+]
+},
+"superhero": {
+"aliases": [
+"супергерой",
+"герой",
+"hero",
+"superhero"
+],
+"words": [
+"hero",
+"super",
+"cape",
+"mask",
+"power",
+"marvel",
+"shield"
+]
+},
+"cartoon": {
+"aliases": [
+"мультики",
+"мультфильм",
+"cartoon"
+],
+"words": [
+"toon",
+"cartoon",
+"doodle",
+"sketch",
+"comic",
+"bubble",
+"pixel"
+]
+},
+"comics": {
+"aliases": [
+"комиксы",
+"манга",
+"comics",
+"manga"
+],
+"words": [
+"comic",
+"manga",
+"panel",
+"ink",
+"hero",
+"chapter",
+"volume"
+]
+},
+"kawaii": {
+"aliases": [
+"милый",
+"кавай",
+"мило",
+"kawaii",
+"cute"
+],
+"words": [
+"cute",
+"kawaii",
+"sweet",
+"bunny",
+"mochi",
+"bubble",
+"pastel",
+"candy",
+"honey"
+]
+},
+"emoji": {
+"aliases": [
+"эмодзи",
+"смайл",
+"emoji",
+"smile"
+],
+"words": [
+"emoji",
+"smile",
+"wink",
+"grin",
+"laugh",
+"heart",
+"vibe",
+"mood"
+]
+},
+"meme": {
+"aliases": [
+"мем",
+"мемы",
+"юмор",
+"шутка",
+"meme",
+"fun",
+"joke"
+],
+"words": [
+"meme",
+"lol",
+"joke",
+"fun",
+"haha",
+"prank",
+"troll",
+"vibe"
+]
+},
+"friends": {
+"aliases": [
+"друзья",
+"дружба",
+"команда",
+"friends",
+"team"
+],
+"words": [
+"friend",
+"squad",
+"crew",
+"team",
+"gang",
+"buddy",
+"pal",
+"tribe"
+]
+},
+"family": {
+"aliases": [
+"семья",
+"мама",
+"папа",
+"family",
+"mom"
+],
+"words": [
+"family",
+"home",
+"mom",
+"dad",
+"baby",
+"nest",
+"kin"
+]
+},
+"wedding": {
+"aliases": [
+"свадьба",
+"невеста",
+"wedding",
+"bride"
+],
+"words": [
+"wedding",
+"bride",
+"vow",
+"ring",
+"veil",
+"groom",
+"amour"
+]
+},
+"party": {
+"aliases": [
+"вечеринка",
+"праздник",
+"party",
+"fiesta"
+],
+"words": [
+"party",
+"fiesta",
+"disco",
+"rave",
+"confetti",
+"vibe",
+"night"
+]
+},
+"birthday": {
+"aliases": [
+"день рождения",
+"др",
+"birthday"
+],
+"words": [
+"birthday",
+"cake",
+"candle",
+"gift",
+"party",
+"wish",
+"balloon"
+]
+},
+"gift": {
+"aliases": [
+"подарок",
+"подарки",
+"gift",
+"present"
+],
+"words": [
+"gift",
+"present",
+"box",
+"bow",
+"wrap",
+"surprise",
+"treat"
+]
+},
+"newyear": {
+"aliases": [
+"новый год",
+"рождество",
+"елка",
+"christmas",
+"newyear"
+],
+"words": [
+"xmas",
+"santa",
+"snow",
+"elf",
+"sleigh",
+"gift",
+"tinsel",
+"noel"
+]
+},
+"halloween": {
+"aliases": [
+"хэллоуин",
+"тыква",
+"halloween"
+],
+"words": [
+"pumpkin",
+"spooky",
+"witch",
+"ghost",
+"candy",
+"trick",
+"boo"
+]
+},
+"kazakhstan": {
+"aliases": [
+"казахстан",
+"алматы",
+"астана",
+"kazakhstan",
+"almaty",
+"astana"
+],
+"words": [
+"almaty",
+"astana",
+"steppe",
+"nomad",
+"altyn",
+"tengri",
+"kazakh",
+"dala"
+]
+},
+"russia": {
+"aliases": [
+"россия",
+"москва",
+"питер",
+"russia",
+"moscow"
+],
+"words": [
+"moscow",
+"piter",
+"neva",
+"volga",
+"kremlin",
+"matryoshka"
+]
+},
+"city": {
+"aliases": [
+"город",
+"мегаполис",
+"city",
+"urban"
+],
+"words": [
+"city",
+"urban",
+"metro",
+"street",
+"avenue",
+"tower",
+"skyline",
+"block"
+]
+},
+"time": {
+"aliases": [
+"время",
+"часы",
+"time",
+"clock"
+],
+"words": [
+"time",
+"clock",
+"hour",
+"tick",
+"tock",
+"chrono",
+"era",
+"moment"
+]
+},
+"dream": {
+"aliases": [
+"мечта",
+"сон",
+"мечты",
+"dream",
+"dreams"
+],
+"words": [
+"dream",
+"sleep",
+"wish",
+"dreamy",
+"cloud",
+"lucid",
+"star"
+]
+},
+"success": {
+"aliases": [
+"успех",
+"мотивация",
+"цель",
+"success",
+"motivation",
+"goal"
+],
+"words": [
+"win",
+"goal",
+"grind",
+"hustle",
+"rise",
+"top",
+"boost",
+"prime"
+]
+},
+"freedom": {
+"aliases": [
+"свобода",
+"независимость",
+"freedom",
+"free"
+],
+"words": [
+"free",
+"liberty",
+"wing",
+"wild",
+"sky",
+"open",
+"soar"
+]
+},
+"light": {
+"aliases": [
+"свет",
+"сияние",
+"light",
+"glow"
+],
+"words": [
+"light",
+"glow",
+"shine",
+"beam",
+"ray",
+"lumen",
+"flare",
+"spark"
+]
+},
+"color": {
+"aliases": [
+"цвет",
+"цвета",
+"радуга",
+"color",
+"rainbow"
+],
+"words": [
+"color",
+"hue",
+"tint",
+"shade",
+"rainbow",
+"prism",
+"pastel",
+"neon"
+]
+},
+"black": {
+"aliases": [
+"черный",
+"тьма",
+"black"
+],
+"words": [
+"black",
+"noir",
+"onyx",
+"ebony",
+"shadow",
+"raven",
+"coal",
+"ink"
+]
+},
+"white": {
+"aliases": [
+"белый",
+"white"
+],
+"words": [
+"white",
+"snow",
+"pearl",
+"ivory",
+"milk",
+"frost",
+"blanc"
+]
+},
+"gold": {
+"aliases": [
+"золото",
+"золотой",
+"gold"
+],
+"words": [
+"gold",
+"golden",
+"aurum",
+"gilded",
+"karat",
+"bullion"
+]
+},
+"diamond": {
+"aliases": [
+"бриллиант",
+"алмаз",
+"diamond"
+],
+"words": [
+"diamond",
+"gem",
+"crystal",
+"carat",
+"shine",
+"ice",
+"prism"
+]
+},
+"number": {
+"aliases": [
+"цифры",
+"число",
+"number"
+],
+"words": [
+"zero",
+"one",
+"seven",
+"nine",
+"ten",
+"hundred",
+"digit"
+]
+},
+"shopping": {
+"aliases": [
+"шопинг",
+"покупки",
+"скидки",
+"sale",
+"deals"
+],
+"words": [
+"deal",
+"sale",
+"cart",
+"shop",
+"buy",
+"bag",
+"promo"
+]
+},
+"delivery": {
+"aliases": [
+"доставка",
+"курьер",
+"delivery",
+"courier"
+],
+"words": [
+"courier",
+"delivery",
+"dash",
+"rush",
+"parcel",
+"box",
+"drop"
+]
+},
+"startup": {
+"aliases": [
+"стартап",
+"бизнес идея",
+"startup"
+],
+"words": [
+"startup",
+"launch",
+"pitch",
+"scale",
+"venture",
+"lab",
+"hub"
+]
+},
+"marketing": {
+"aliases": [
+"маркетинг",
+"реклама",
+"smm",
+"marketing",
+"ads"
+],
+"words": [
+"brand",
+"promo",
+"buzz",
+"viral",
+"reach",
+"growth",
+"ad"
+]
+},
+"job": {
+"aliases": [
+"работа",
+"вакансии",
+"карьера",
+"job",
+"career"
+],
+"words": [
+"job",
+"work",
+"hire",
+"career",
+"task",
+"office",
+"pro"
+]
+},
+"freelance": {
+"aliases": [
+"фриланс",
+"удаленка",
+"freelance",
+"remote"
+],
+"words": [
+"freelance",
+"remote",
+"nomad",
+"laptop",
+"gig",
+"solo"
+]
+},
+"law": {
+"aliases": [
+"юрист",
+"право",
+"адвокат",
+"law",
+"lawyer"
+],
+"words": [
+"law",
+"legal",
+"lex",
+"court",
+"case",
+"verdict"
+]
+},
+"charity": {
+"aliases": [
+"благотворительность",
+"помощь",
+"волонтер",
+"charity",
+"help"
+],
+"words": [
+"help",
+"care",
+"hope",
+"kind",
+"heart",
+"give",
+"aid"
+]
+},
+"religion": {
+"aliases": [
+"вера",
+"молитва",
+"faith"
+],
+"words": [
+"faith",
+"hope",
+"grace",
+"pray",
+"light",
+"soul"
+]
+},
+"ecology": {
+"aliases": [
+"экология",
+"эко",
+"природа",
+"eco",
+"ecology"
+],
+"words": [
+"eco",
+"green",
+"earth",
+"planet",
+"leaf",
+"clean",
+"pure"
+]
+},
+"energy": {
+"aliases": [
+"энергия",
+"энергетик",
+"energy"
+],
+"words": [
+"energy",
+"volt",
+"power",
+"charge",
+"spark",
+"ampere",
+"surge"
+]
+},
+"speed": {
+"aliases": [
+"скорость",
+"быстрый",
+"speed",
+"fast"
+],
+"words": [
+"speed",
+"fast",
+"rapid",
+"swift",
+"turbo",
+"blitz",
+"dash",
+"zoom"
+]
+},
+"silence": {
+"aliases": [
+"тишина",
+"спокойствие",
+"calm",
+"silence"
+],
+"words": [
+"calm",
+"quiet",
+"silent",
+"hush",
+"zen",
+"still",
+"peace"
+]
+},
+"chill": {
+"aliases": [
+"чилл",
+"отдых",
+"chill",
+"vibe"
+],
+"words": [
+"chill",
+"vibe",
+"lazy",
+"cozy",
+"lounge",
+"mellow"
+]
+}
+}

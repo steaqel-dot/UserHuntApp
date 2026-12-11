@@ -40,7 +40,8 @@ log = logging.getLogger(__name__)
 
 CACHE_KEY = 'search:learning:v2'
 CACHE_TTL = 3600  # seconds
-MUT_KEY = 'search:arm:mut'  # outcomes of names made by mutation: hash {n, f}
+ARM_KEY = 'search:arm:{}'  # outcomes of names made by mutation / brand-like endings: hash {n, f}
+COUNTED_ARMS = ('mut', 'brand')
 WINDOW = timedelta(days=90)
 SAMPLE = 50_000  # most recent names looked at
 MIN_BUCKET = 100  # checks a length or a shape needs before it counts
@@ -155,18 +156,16 @@ def _rate(c: list[int]) -> float:
     return (c[0] + 1) / (c[1] + 2)  # smoothed share of free names
 
 
-def _arms(shape: dict, mut: list[int], with_mut: bool) -> list[list]:
+def _arms(shape: dict, extra: dict[str, list[int]]) -> list[list]:
     """Thompson sampling: one draw from each strategy's Beta(free+1, taken+1), turned into weights."""
-    counts = {'pron': shape.get('pron', [0, 0]), 'rand': shape.get('rand', [0, 0])}
-    if with_mut:
-        counts['mut'] = mut
+    counts = {'pron': shape.get('pron', [0, 0]), 'rand': shape.get('rand', [0, 0]), **extra}
     draws = {a: _rng.betavariate(c[0] + 1, max(0, c[1] - c[0]) + 1) for a, c in counts.items()}
     total = sum(draws.values()) or 1.0
     k = len(draws)
     return [[a, round(EXPLORE / k + (1 - EXPLORE) * d / total, 4)] for a, d in draws.items()]
 
 
-def bias_for(data: dict, filters: dict, mode: str, pattern: str | None, seeds: list[str] | None = None) -> dict | None:
+def bias_for(data: dict, filters: dict, mode: str, pattern: str | None, seeds: list[str] | None = None, brand: bool = False) -> dict | None:
     """Weights for one search, or None when the history says nothing useful for these filters."""
     category = filters.get('category', 'regular')
     if category == 'collectible' or (mode == 'generator' and pattern in ('short', 'theme')):
@@ -189,8 +188,13 @@ def bias_for(data: dict, filters: dict, mode: str, pattern: str | None, seeds: l
     shape = data.get('shape', {})
     if mode == 'auto' and chars == 'letters':
         enough = shape.get('pron', [0, 0])[1] >= MIN_BUCKET and shape.get('rand', [0, 0])[1] >= MIN_BUCKET
-        if enough or seeds:
-            out['arms'] = _arms(shape, data.get('mut', [0, 0]), bool(seeds))
+        if enough or seeds or brand:
+            extra = {}
+            if seeds:
+                extra['mut'] = data.get('mut', [0, 0])
+            if brand:  # generator v2: brand-like names (lumio, kastro)
+                extra['brand'] = data.get('brand', [0, 0])
+            out['arms'] = _arms(shape, extra)
             if seeds:
                 out['seeds'] = list(seeds)
     return out or None
@@ -215,9 +219,9 @@ async def _seeds(db: AsyncSession, filters: dict) -> list[str]:
     return _rng.sample(pool, min(SEEDS, len(pool)))
 
 
-async def mut_counts(redis) -> list[int]:
+async def arm_counts(redis, arm: str) -> list[int]:
     try:
-        h = await redis.hgetall(MUT_KEY)
+        h = await redis.hgetall(ARM_KEY.format(arm))
         get = lambda k: int(h.get(k.encode(), h.get(k, 0)) or 0)  # noqa: E731
         n, f = get('n'), get('f')
         return [f, n]
@@ -226,17 +230,18 @@ async def mut_counts(redis) -> list[int]:
 
 
 async def record_arm(redis, arm: str | None, free: bool):
-    """Mutations are the one strategy the shared base cannot tell apart, so its outcomes are counted
-    here; counts are halved past 20 000 so recent results matter more."""
-    if arm != 'mut' or redis is None:
+    """Mutations and brand-like names are strategies the shared base cannot tell apart, so their
+    outcomes are counted here; counts are halved past 20 000 so recent results matter more."""
+    if arm not in COUNTED_ARMS or redis is None:
         return
+    key = ARM_KEY.format(arm)
     try:
-        n = await redis.hincrby(MUT_KEY, 'n', 1)
+        n = await redis.hincrby(key, 'n', 1)
         if free:
-            await redis.hincrby(MUT_KEY, 'f', 1)
+            await redis.hincrby(key, 'f', 1)
         if n > 20_000:
-            f = int(await redis.hget(MUT_KEY, 'f') or 0)
-            await redis.hset(MUT_KEY, mapping={'n': n // 2, 'f': f // 2})
+            f = int(await redis.hget(key, 'f') or 0)
+            await redis.hset(key, mapping={'n': n // 2, 'f': f // 2})
     except Exception:  # noqa: BLE001
         log.debug('arm counter failed', exc_info=True)
 
@@ -249,8 +254,9 @@ async def bias(db: AsyncSession, redis, filters: dict, mode: str, pattern: str |
         if mode == 'auto' and filters.get('chars', 'letters') == 'letters' and filters.get('category', 'regular') != 'collectible':
             seeds = await _seeds(db, filters)
             if redis is not None:
-                data['mut'] = await mut_counts(redis)
-        return bias_for(data, filters, mode, pattern, seeds)
+                for arm in COUNTED_ARMS:
+                    data[arm] = await arm_counts(redis, arm)
+        return bias_for(data, filters, mode, pattern, seeds, brand=int(filters.get('gen') or 1) >= 2)
     except Exception:  # noqa: BLE001
         log.exception('search learning failed; running unbiased')
         return None

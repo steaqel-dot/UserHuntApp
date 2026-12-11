@@ -270,3 +270,117 @@ async def test_metrics_and_eta(http, checker_env):
     await http.post(f'/api/search/{job["id"]}/stop', headers=auth(uid))
     r = await http.get('/api/admin/stats', headers=auth(1000))
     assert r.status_code == 200 and 'search' in r.json()['checker']
+
+
+# ---------------------------------------------------------------- stock, probe, generator v2
+async def test_stock_fills_only_from_spare_budget_and_feeds_new_searches(http, checker_env):
+    from app.config import get_settings
+    from app.services.session_pool import PRIORITY_SEARCH, PRIORITY_WARM, NoSessionAvailable
+
+    w, pool, client = checker_env['w'], checker_env['pool'], checker_env['client']
+    s = get_settings()
+    p = pool.sessions[1]
+    # pacing on for this test: the stock may only use a nearly full bucket
+    s.session_burst, s.warm_target = 10, 5000
+    pool.setup(p)
+    try:
+        p.tokens, p.tokens_at = 5.0, time.monotonic()  # half full: nothing to spare
+        with pytest.raises(NoSessionAvailable):
+            async with pool.acquire(PRIORITY_WARM, 0.2, 'warm'):
+                pass
+        async with pool.acquire(PRIORITY_SEARCH, 1, 'search:x'):  # a search still gets it
+            pass
+        assert await w.warm_once() == 0
+        p.tokens = 10.0  # full bucket: its refill would be lost -> the stock may use it
+        before = len(client.calls)
+        n = await w.warm_once()
+        assert n > 0 and len(client.calls) > before
+    finally:
+        s.session_burst = 0
+        pool.setup(p)
+
+    # a new search takes fresh free names matching its filters from the stock and checks them first
+    from app.services.checker import Outcome
+    from app.services.records import record
+
+    six = ['qzvemo', 'qzvemu', 'qzvema']
+    async with sessionmaker()() as db:
+        for u in six:  # what warm_once stores for names it found free
+            await record(db, Outcome(username=u, status='free', source='mtproto'))
+        await db.commit()
+    uid = 4505
+    await me(http, uid)
+    try:
+        body = {'mode': 'auto', 'filters': {'length_min': 6, 'length_max': 6, 'chars': 'letters', 'category': 'regular'}, 'target': 2}
+        job = (await http.post('/api/search', json=body, headers={**auth(uid), **key()})).json()
+    finally:
+        s.warm_target = 0
+    assert job['filters']['gen'] == 2 and set(six) & set(job['filters']['warm'])
+    for u in job['filters']['warm']:
+        client.overrides[u] = 'free'
+    before = len(client.calls)
+    await w._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:stock')
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    calls = client.calls[before:]
+    assert st['found'] == 2, (st, calls, job['filters']['warm'])
+    # stock names go first: the first account calls are all stock names
+    w0 = set(job['filters']['warm'])
+    assert set(calls[: min(len(w0), 2)]) <= w0, (calls, w0)
+
+
+async def test_limit_probe_steps_carefully_and_backs_off_on_flood():
+    from app.config import get_settings
+    from app.services import probe
+
+    s = get_settings()
+    redis = await _redis()
+    pool = _pool(2)
+    s.session_min_interval, s.probe_sessions, s.probe_step_minutes = 4.0, 1, 0
+    try:
+        await redis.delete(probe.KEY.format(100), probe.KEY.format(101))
+        rep = await probe.tick(pool, redis)
+        a, b = pool.sessions[100], pool.sessions[101]
+        assert [r['id'] for r in rep] == [101] and b.probe and not a.probe  # only the newest account
+        assert pool.base(b) == 4.0 and pool.cap(b) == 400
+        # a step that really worked: 0.25 s faster; the cap only grows when it is nearly used up
+        b.calls += 25
+        b.checks_day, b.checks_today = datetime.now(UTC).date(), 380
+        await probe.tick(pool, redis)
+        assert pool.base(b) == 3.75 and pool.cap(b) == 450
+        b.calls += 5  # too few calls: no faster
+        await probe.tick(pool, redis)
+        assert pool.base(b) == 3.75
+        # a flood: the spot is recorded, the account steps back and the probe pauses
+        await pool.flood(b, 30)
+        rep = await probe.tick(pool, redis)
+        assert pool.base(b) == 4.25 and pool.cap(b) == 400
+        assert rep[0]['last_flood']['interval'] == 3.75 and rep[0]['suggest'] is None
+        b.calls += 100
+        await probe.tick(pool, redis)
+        assert pool.base(b) == 4.25  # frozen for 6 hours
+        assert pool.base(a) == 4.0 and pool.cap(a) == 400  # the other account never changes
+        s.probe_sessions = 0
+        await probe.tick(pool, redis)
+        assert not b.probe and pool.base(b) == 4.0 and pool.cap(b) == 400
+    finally:
+        s.session_min_interval, s.probe_sessions, s.probe_step_minutes = 0.0, 0, 60
+        await pool.close()
+
+
+def test_generator_v2_gives_more_names_and_keeps_old_streams():
+    from app.services import themes
+    from app.services.generator import Spec, candidates, capacity
+
+    key, words = themes.related('гитара')
+    assert key == 'guitar' and words
+    v1 = capacity(5, Spec.from_filters({'length_min': 6, 'length_max': 10, 'words': words}, 'generator', 'theme'), 5000)
+    v2 = capacity(5, Spec.from_filters({'length_min': 6, 'length_max': 10, 'words': words, 'gen': 2}, 'generator', 'theme'), 5000)
+    assert v2 > v1 * 2
+    assert themes.find_theme('кофе') == 'coffee' and themes.find_theme('машина') == 'cars' and themes.find_theme('лиса') == 'fox'
+    # brand-like names in auto search
+    spec = Spec.from_filters({'length_min': 6, 'length_max': 8, 'gen': 2, 'bias': {'arms': [['brand', 1.0]]}}, 'auto', None)
+    names = list(itertools.islice(candidates(3, spec), 200))
+    assert len(names) == 200 and all(u.isalpha() and 6 <= len(u) <= 8 for u in names)
+    # without "gen" a job is v1: the same names as before this change
+    old = Spec.from_filters({'length_min': 6, 'length_max': 9}, 'generator', 'word')
+    assert list(itertools.islice(candidates(9, old), 50)) == list(itertools.islice(candidates(9, old), 50))

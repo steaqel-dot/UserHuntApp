@@ -16,6 +16,7 @@ from pathlib import Path
 from app.services.words import words_by_len
 
 _DATA = Path(__file__).resolve().parent.parent / 'data' / 'themes.json'
+_EXTRA = _DATA.with_name('themes_extra.json')
 MAX_WORDS = 24
 
 _TR = {
@@ -35,15 +36,25 @@ def _clean(s: str) -> str:
 
 @lru_cache(maxsize=1)
 def _themes() -> dict[str, dict]:
-    return json.loads(_DATA.read_text('utf-8'))
+    themes = json.loads(_DATA.read_text('utf-8'))
+    # more themes (Search Engine 2.0); the original ones keep their keys and aliases
+    for key, t in json.loads(_EXTRA.read_text('utf-8')).items():
+        themes.setdefault(key, t)
+    return themes
 
 
 @lru_cache(maxsize=1)
 def _alias_index() -> dict[str, str]:
     idx: dict[str, str] = {}
-    for key, t in _themes().items():
+    base = json.loads(_DATA.read_text('utf-8'))
+    for key, t in base.items():
         for a in [key, *t['aliases']]:
             idx[a.lower().replace('ё', 'е')] = key
+    for key, t in _themes().items():  # added themes never take over an alias of an original one
+        if key in base:
+            continue
+        for a in [key, *t['aliases']]:
+            idx.setdefault(a.lower().replace('ё', 'е'), key)
     return idx
 
 
