@@ -107,6 +107,8 @@ export interface SearchJob {
   recent: { username: string; status: UsernameStatus }[];
   /** First few found names; filled in the search list only. */
   preview?: string[];
+  /** Upper estimate of the seconds left at this search's fair share of the accounts (single search only). */
+  eta_seconds?: number | null;
 }
 
 export interface Page<T> {
@@ -207,7 +209,59 @@ export interface AdminStats {
     monitor_lag_seconds: number;
     fragment_parser_ok: boolean | null;
     checker_online: boolean;
+    queue?: { manual: number; monitor: number; search: number; search_flows: number };
+    accounts?: AdminAccount[];
+    search?: { hour: SearchMetrics; day: SearchMetrics };
+    fragment_lots?: number;
+    probe?: AdminProbe[];
+    stock?: number;
   };
+}
+
+export interface AdminProbe {
+  id: number;
+  cap: number;
+  interval: number;
+  calm_hours: number;
+  floods: number;
+  last_flood: { interval: number; cap: number; at: string; checks_today: number } | null;
+  suggest: { interval: number; cap: number } | null;
+}
+
+export interface AdminAccount {
+  id: number;
+  interval: number;
+  tokens: number | null;
+  per_hour: number;
+  calls: number;
+  errors: number;
+  floods: number;
+  floods_1h: number;
+  latency_ms: number;
+  in_use: boolean;
+  dead: boolean;
+  cap?: number;
+  probe?: boolean;
+  checks_today?: number;
+}
+
+export interface SearchMetrics {
+  minutes: number;
+  names: number;
+  per_minute: number;
+  src_mtproto: number;
+  src_tme: number;
+  src_fragment: number;
+  src_cache: number;
+  skip_known: number;
+  skip_held: number;
+  found: number;
+  flood: number;
+  errors: number;
+  warm_checks?: number;
+  warm_free?: number;
+  stock_used?: number;
+  mtproto_share: number | null;
 }
 
 export interface AdminUser {

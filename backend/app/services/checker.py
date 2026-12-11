@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
@@ -17,7 +18,7 @@ from telethon import errors as tle
 from telethon.tl.functions.account import CheckUsernameRequest
 
 from app.config import get_settings
-from app.services import validation
+from app.services import metrics, validation
 from app.services.fragment import (
     BUYABLE,
     OWNED,
@@ -84,25 +85,44 @@ class Checker:
         with_fragment: bool,
         max_wait: float,
         prefilter: bool = False,
+        flow: str | None = None,
+        weight: float = 1.0,
+        fragment_first: bool = False,
     ) -> Outcome:
+        """`flow`/`weight` place the call in the pool's fair queue (one flow per search).
+        `fragment_first`: the name is a listed Fragment lot (from the lot index), so Fragment is
+        asked first and an account is used only if Fragment does not know the name."""
         u = validation.normalize(username)
         if validation.issue(u):
+            metrics.bump('src_local')
             return Outcome(u, 'invalid', 'local', error_code=f'LOCAL_{validation.issue(u).upper()}')
 
         cache_key = f'chk:{int(with_fragment)}:{u}'
         if self.redis is not None:
             cached = await self.redis.get(cache_key)
             if cached:
+                metrics.bump('src_cache')
                 return Outcome(**json.loads(cached))
 
+        out = None
         if validation.collectible_only(u):
             out = await self._fragment_only(u)
-        elif prefilter and self.tme is not None and await self.tme.taken(u):
-            # the public page shows a real profile/channel/bot: certainly taken, no account call spent
-            out = Outcome(u, 'taken', 'tme')
-        else:
-            out = await self._mtproto(u, priority, with_fragment, max_wait)
+        elif fragment_first:
+            info = await self._fragment_for(u)
+            if info is not None and info.status in BUYABLE:
+                out = Outcome(u, 'fragment_available', 'fragment', info.to_dict())
+            elif info is not None and info.status in OWNED:
+                out = Outcome(u, 'fragment_sold', 'fragment', info.to_dict())
+        if out is None and not validation.collectible_only(u):
+            if prefilter and self.tme is not None and await self.tme.taken(u):
+                # the public page shows a real profile/channel/bot: certainly taken, no account call spent
+                out = Outcome(u, 'taken', 'tme')
+            else:
+                out = await self._mtproto(u, priority, with_fragment, max_wait, flow, weight)
 
+        metrics.bump(f'src_{out.source}' if out.source in ('mtproto', 'tme', 'fragment', 'local') else 'src_mtproto')
+        if out.status == 'error':
+            metrics.bump('errors')
         if self.redis is not None and out.status != 'error':
             await self.redis.set(cache_key, out.to_json(), ex=self.s.check_cache_ttl)
         return out
@@ -130,17 +150,19 @@ class Checker:
             return None
 
     # ---------- MTProto ----------
-    async def _mtproto(self, u: str, priority: int, with_fragment: bool, max_wait: float) -> Outcome:
+    async def _mtproto(self, u: str, priority: int, with_fragment: bool, max_wait: float, flow: str | None = None, weight: float = 1.0) -> Outcome:
         attempts = 0
         while True:
             attempts += 1
             if attempts > 6:
                 return Outcome(u, 'error', 'mtproto', error_code='TOO_MANY_RETRIES')
             try:
-                async with self.pool.acquire(priority, max_wait) as ps:
+                async with self.pool.acquire(priority, max_wait, flow, weight) as ps:
+                    metrics.bump('mt_calls')
+                    started = time.monotonic()
                     try:
                         ok = await asyncio.wait_for(ps.client(CheckUsernameRequest(u)), timeout=20)
-                        await self.pool.record_use(ps)
+                        await self.pool.record_use(ps, time.monotonic() - started)
                         result = 'free' if ok else 'taken'
                     except tle.FloodWaitError as e:
                         await self.pool.flood(ps, e.seconds)

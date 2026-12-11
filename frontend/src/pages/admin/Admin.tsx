@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, newIdempotencyKey } from '../../api/client';
@@ -22,7 +22,7 @@ import {
   useSaveAdminPrices,
   useSessionLogin,
 } from '../../api/hooks';
-import type { AdminGrantResult, AdminPrices, AdminUser } from '../../api/types';
+import type { AdminGrantResult, AdminPrices, AdminUser, SearchMetrics } from '../../api/types';
 import { IChevron, IPlus, ITrash, IX } from '../../components/Icons';
 import { Chat } from '../../components/Chat';
 import { StatusBadge } from '../../components/username';
@@ -183,8 +183,97 @@ function Stats() {
           <dd style={{ color: c.fragment_parser_ok == null ? undefined : c.fragment_parser_ok ? 'var(--green)' : 'var(--red)' }}>
             {c.fragment_parser_ok == null ? '—' : t(c.fragment_parser_ok ? 'admin.ok' : 'admin.broken')}
           </dd>
+          {c.queue && (
+            <>
+              <dt>{t('admin.queue')}</dt>
+              <dd>
+                {c.queue.manual} / {c.queue.monitor} / {c.queue.search}
+              </dd>
+              <dt>{t('admin.flows')}</dt>
+              <dd>{c.queue.search_flows}</dd>
+            </>
+          )}
+          {c.fragment_lots != null && (
+            <>
+              <dt>{t('admin.lots')}</dt>
+              <dd>{num(c.fragment_lots, lang)}</dd>
+            </>
+          )}
+          {c.stock != null && (
+            <>
+              <dt>{t('admin.stock')}</dt>
+              <dd>{num(c.stock, lang)}</dd>
+            </>
+          )}
         </dl>
       </div>
+      {c.search && (
+        <>
+          <div className="section-title">{t('admin.engine')}</div>
+          <div className="card">
+            <dl className="kv">
+              <dt />
+              <dd className="muted">
+                {t('admin.engineHour')} · {t('admin.engineDay')}
+              </dd>
+              {(
+                [
+                  ['admin.namesPerMin', (m: SearchMetrics) => m.per_minute],
+                  ['admin.viaAccount', (m: SearchMetrics) => `${num(m.src_mtproto, lang)}${m.mtproto_share != null ? ` (${Math.round(m.mtproto_share * 100)}%)` : ''}`],
+                  ['admin.viaTme', (m: SearchMetrics) => num(m.src_tme, lang)],
+                  ['admin.viaFragment', (m: SearchMetrics) => num(m.src_fragment, lang)],
+                  ['admin.skipped', (m: SearchMetrics) => `${num(m.skip_known, lang)} / ${num(m.skip_held, lang)}`],
+                  ['admin.foundCount', (m: SearchMetrics) => num(m.found, lang)],
+                  ['admin.floods', (m: SearchMetrics) => `${m.flood} / ${m.errors}`],
+                  ['admin.warm', (m: SearchMetrics) => `${num(m.warm_checks ?? 0, lang)} / ${num(m.warm_free ?? 0, lang)} / ${num(m.stock_used ?? 0, lang)}`],
+                ] as [TKey, (m: SearchMetrics) => string | number][]
+              ).map(([k, f]) => (
+                <Fragment key={k}>
+                  <dt>{t(k)}</dt>
+                  <dd>
+                    {f(c.search!.hour)} · {f(c.search!.day)}
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          </div>
+        </>
+      )}
+      {c.probe && c.probe.length > 0 && (
+        <>
+          <div className="section-title">{t('admin.probe')}</div>
+          <div className="card">
+            {c.probe.map((p) => (
+              <div key={p.id} className="hint mono">
+                {t('admin.probeRow', { id: p.id, interval: p.interval, cap: p.cap, calm: p.calm_hours, floods: p.floods })}
+                {p.last_flood && <div>{t('admin.probeFlood', { interval: p.last_flood.interval, cap: p.last_flood.cap })}</div>}
+                {p.suggest && <div style={{ color: 'var(--green, #2fa84f)' }}>{t('admin.probeSuggest', p.suggest)}</div>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {c.accounts && c.accounts.length > 0 && (
+        <>
+          <div className="section-title">{t('admin.accounts')}</div>
+          <div className="card">
+            {c.accounts.map((a) => (
+              <div key={a.id} className="hint mono" style={{ color: a.dead ? 'var(--red)' : a.floods_1h ? 'var(--orange, #e8a33d)' : undefined }}>
+                {t('admin.accountRow', {
+                  id: a.id,
+                  per_hour: a.per_hour,
+                  interval: a.interval,
+                  tokens: a.tokens == null ? '∞' : a.tokens,
+                  floods_1h: a.floods_1h,
+                  latency: a.latency_ms,
+                })}
+                {a.cap != null && t('admin.accountToday', { today: a.checks_today ?? 0, cap: a.cap })}
+                {a.probe && ' 🧪'}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }

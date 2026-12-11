@@ -149,6 +149,33 @@ def parse_search_page(html: str, username: str) -> FragmentInfo:
     return FragmentInfo(status='unavailable', price_ton=None, ends_at=None, url=url)
 
 
+_LOT_NAME = re.compile(r'^/username/([a-z0-9_]{4,32})$')
+
+
+def parse_listing(html: str) -> list[FragmentInfo]:
+    """Parses a public listing page (https://fragment.com/?query=&filter=sale|auction&sort=...):
+    the lots that can be bought right now. Raises FragmentParseError when the table is missing."""
+    tree = HTMLParser(html)
+    rows = tree.css('tr.tm-row-selectable')
+    if not rows and tree.css_first('.tm-table') is None:
+        raise FragmentParseError('listing table not found')
+    out: dict[str, FragmentInfo] = {}
+    for row in rows:
+        link = row.css_first('a[href^="/username/"]')
+        m = _LOT_NAME.match((link.attributes.get('href') or '').lower()) if link is not None else None
+        if m is None:
+            continue  # the "Show more" row and anything unexpected
+        name = m.group(1)
+        node = row.css_first('.wide-last-col [class*="tm-status-"]') or row.css_first('[class*="tm-status-"]')
+        status = _status_from_node(node) if node is not None else None
+        if status not in BUYABLE:
+            continue
+        t = row.css_first('time[datetime]')
+        ends_at = t.attributes.get('datetime') if status == 'auction' and t is not None else None
+        out[name] = FragmentInfo(status=status, price_ton=_first_price(row), ends_at=ends_at, url=f'{BASE}/username/{name}')
+    return list(out.values())
+
+
 class FragmentClient:
     def __init__(self, redis=None, client: httpx.AsyncClient | None = None):
         s = get_settings()
@@ -178,6 +205,36 @@ class FragmentClient:
         if self._redis is not None and info.status != 'unknown':
             await self._redis.set(key, json.dumps(info.to_dict()), ex=self._ttl)
         return info
+
+    async def listing(self, query: str = '', filter_: str = 'sale', sort: str = 'price_asc') -> dict[str, FragmentInfo]:
+        """One public listing page (up to ~500 lots): {username: info} of lots that can be bought now."""
+        url = f'{BASE}/'
+        params = {'query': query, 'filter': filter_, 'sort': sort}
+        async with self._sem:
+            for attempt in range(2):
+                try:
+                    r = await self._client.get(url, params=params)
+                except httpx.HTTPError as e:
+                    if attempt:
+                        raise FragmentError(type(e).__name__) from e
+                    await asyncio.sleep(2.0)
+                    continue
+                if r.status_code == 429 or r.status_code >= 500:
+                    if attempt:
+                        raise FragmentError(f'HTTP {r.status_code}')
+                    await asyncio.sleep(3.0)
+                    continue
+                if r.status_code != 200:
+                    raise FragmentError(f'HTTP {r.status_code}')
+                try:
+                    lots = parse_listing(r.text)
+                except FragmentParseError as e:
+                    log.warning('fragment listing parse failed (%s): %s', params, e)
+                    await self._mark(False)
+                    return {}
+                await self._mark(True)
+                return {i.url.rsplit('/', 1)[-1]: i for i in lots}
+        return {}
 
     async def _fetch(self, username: str) -> FragmentInfo:
         url = f'{BASE}/username/{username}'

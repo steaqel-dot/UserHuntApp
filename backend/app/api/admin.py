@@ -17,6 +17,7 @@ from app.api.shop import order_dict
 from app.auth.deps import admin_user
 from app.db.models import (
     Check,
+    FragmentLot,
     LedgerReason,
     Monitor,
     MTProtoSession,
@@ -30,7 +31,7 @@ from app.db.models import (
 from app.db.session import get_db
 from app.errors import AppError
 from app.redis import get_redis
-from app.services import billing, notifier, payments, session_login, settings_store, support
+from app.services import billing, metrics, notifier, payments, session_login, settings_store, support
 
 router = APIRouter(prefix='/admin', dependencies=[Depends(admin_user)])
 
@@ -68,6 +69,14 @@ async def stats(db: AsyncSession = Depends(get_db)):
             'checker_online': time.time() - checker.get('ts', 0) < 120,
             'monitor_lag_seconds': (t - min_due).total_seconds() if min_due else 0,
             'fragment_parser_ok': None if not (last_ok or last_fail) else last_ok >= last_fail,
+            # Search Engine 2.0: live queue, per-account health and where answers came from
+            'queue': checker.get('queue') or {'manual': 0, 'monitor': 0, 'search': 0, 'search_flows': 0},
+            'accounts': checker.get('sessions') or [],
+            'search': {
+                'hour': metrics.summary(await metrics.window(r, 60), 60),
+                'day': metrics.summary(await metrics.window(r, 1440), 1440),
+            },
+            'fragment_lots': await scalar(select(func.count()).select_from(FragmentLot).where(FragmentLot.seen_at >= t - timedelta(hours=2))),
         },
     }
 
