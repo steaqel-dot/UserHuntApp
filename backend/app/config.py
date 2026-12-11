@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     monitor_interval: int = 300  # 5 minutes
     manual_check_timeout: float = 45.0
     search_fail_after_hours: float = 6.0
+    checks_retention_days: int = 90  # the check log keeps this many days; 0 keeps everything
 
     @field_validator('admin_ids', mode='before')
     @classmethod

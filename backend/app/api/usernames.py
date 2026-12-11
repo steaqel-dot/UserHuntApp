@@ -46,6 +46,8 @@ async def manual_check(body: CheckBody, key: str = Depends(idem_key), u: User = 
         if existing.ref_id is None:
             raise AppError('IN_PROGRESS', 'This check is still running', status=409)
         chk = await db.get(Check, int(existing.ref_id))
+        if chk is None:  # removed from the check log after the retention period
+            raise AppError('NOT_FOUND', 'This check is too old', status=404)
         refunded = await billing.find(db, f'refund:{lkey}') is not None
         return {'card': (await records.cards(db, u.id, [chk.username], {chk.username: chk}))[0], 'charged': not refunded, 'balance': u.balance}
 
