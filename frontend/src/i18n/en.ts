@@ -204,6 +204,7 @@ export const en: Dict = {
   'job.found': 'Found',
   'job.noneYet': 'Available usernames will appear here',
   'job.noneFound': 'No available variants for these filters. Try relaxing them.',
+  'job.exhausted': 'These filters ran out of names: checked {checked} of {max}. Stars for the unchecked ones are back on your balance. Loosen the filters to find more.',
   'job.noneFoundRefund':
     'Nothing available with these filters, 90% of the stars went back to your balance. Try looser filters: length 6+ and digits give better odds.',
   'job.again': 'New search',
@@ -372,6 +373,7 @@ export const en: Dict = {
   'err.SHARE_FAILED': 'Could not prepare the card',
   'err.FORBIDDEN': 'Not allowed',
   'err.VALIDATION': 'Please check your input',
+  'err.SEARCH_SPACE_SMALL': 'Only about {available} names fit these filters, not enough for this many checks. A smaller mode is selected: start again or loosen the filters.',
   'err.LIMIT': 'Limit reached',
   'err.REFUND_FAILED': 'Telegram rejected the refund',
   'err.INTERNAL': 'Server error, try again later',

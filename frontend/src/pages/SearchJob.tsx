@@ -232,6 +232,7 @@ export default function SearchJob() {
             <i style={{ width: `${j.status === 'done' ? 100 : pct}%` }} />
           </div>
           <div className="hint mono">{t('job.progress', { checked: j.checked, max: j.max_checks, found: j.found, target: j.target })}</div>
+          {j.status === 'done' && j.error === 'exhausted' && <Notice kind="info">{t('job.exhausted', { checked: j.checked, max: j.max_checks })}</Notice>}
           <Button variant="secondary" block onClick={() => nav(`/search?tab=${j.mode}`)}>
             <ISearch size={18} /> {t('job.again')}
           </Button>
@@ -245,7 +246,7 @@ export default function SearchJob() {
         <div className="card tinted">
           <Empty
             icon={<ISearch size={24} />}
-            text={active ? t('job.noneYet') : j.status === 'done' ? t('job.noneFoundRefund') : t('job.noneFound')}
+            text={active ? t('job.noneYet') : j.status === 'done' && j.error !== 'exhausted' ? t('job.noneFoundRefund') : t('job.noneFound')}
           />
         </div>
       ) : (

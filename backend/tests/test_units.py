@@ -141,6 +141,15 @@ def test_generator_exhausts_small_space():
     assert len(list(candidates(1, spec))) == 26
 
 
+def test_capacity_counts_the_stream_up_to_the_limit():
+    from app.services.generator import Spec, candidates, capacity
+
+    tiny = Spec.from_filters({'length_min': 5, 'length_max': 5, 'starts_with': 'zqxw'}, 'auto', None)
+    assert capacity(7, tiny, 1000) == len(list(candidates(7, tiny))) <= 26
+    wide = Spec.from_filters({'length_min': 6, 'length_max': 8}, 'auto', None)
+    assert capacity(7, wide, 500) == 500
+
+
 def test_spec_problems():
     assert spec_problem(Spec.from_filters({'length_min': 5, 'length_max': 5, 'starts_with': 'abcdef'}, 'auto', None))
     assert spec_problem(Spec.from_filters({'length_min': 5, 'length_max': 6, 'starts_with': '1a'}, 'auto', None))

@@ -128,6 +128,21 @@ async def _refund_empty(db, job: SearchJob) -> int:
     return amount if ok else 0
 
 
+async def _refund_unused(db, job: SearchJob) -> int:
+    """The filters ran out of names before the paid depth: the unchecked share of the price goes
+    back (at least 90% when nothing was found). Idempotent per job."""
+    charge = await billing.find(db, f'search:{job.id}')
+    price = -charge.delta if charge is not None and charge.delta < 0 else 0
+    unused = max(0, job.max_checks - job.checked)
+    amount = price * unused // max(1, job.max_checks)
+    if job.found == 0:
+        amount = max(amount, price * EMPTY_REFUND_PERCENT // 100)
+    if amount <= 0:
+        return 0
+    ok = await billing.apply(db, job.user_id, amount, LedgerReason.refund, f'refund_unused:search:{job.id}', 'search', str(job.id))
+    return amount if ok else 0
+
+
 async def run_search(ctx, job_id: str):
     redis = await get_redis()
     lock_key = f'searchlock:{job_id}'
@@ -264,12 +279,23 @@ async def _run_search(jid: uuid.UUID, redis, lock_key: str):
             job.status = JobStatus.done
             job.finished_at = _now()
             job.waiting_until = None
-            back = await _refund_empty(db, job) if job.found == 0 else 0
+            ran_out = job.found < job.target and job.checked < job.max_checks and (exhausted or job.cursor >= max_cursor)
+            if ran_out:
+                job.error = 'exhausted'  # the filters hold no more names: not a failure, shown as a note
+                back = await _refund_unused(db, job)
+            else:
+                back = await _refund_empty(db, job) if job.found == 0 else 0
             await db.commit()
             if back:
                 user = await db.get(User, job.user_id)
                 if user is not None and user.can_notify and not user.is_blocked:
-                    await notifier.send(user.id, notifier.tr(user.language)['search_empty'].format(n=back, balance=user.balance), user.language)
+                    tr = notifier.tr(user.language)
+                    text = (
+                        tr['search_exhausted'].format(checked=job.checked, max=job.max_checks, found=job.found, n=back, balance=user.balance)
+                        if ran_out
+                        else tr['search_empty'].format(n=back, balance=user.balance)
+                    )
+                    await notifier.send(user.id, text, user.language)
 
 
 # ---------------------------------------------------------------- monitoring

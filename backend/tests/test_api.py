@@ -1065,3 +1065,32 @@ async def test_ton_manifest(http):
     m = (await http.get('/api/ton/manifest.json')).json()
     assert m['name'] == 'UserHunt' and m['iconUrl'].endswith('/api/ton/icon.png')
     assert (await http.get('/api/ton/icon.png')).headers['content-type'] == 'image/png'
+
+
+async def test_search_space_checked_before_charge_and_unused_refunded(http, checker_env):
+    """Narrow filters: a deep tier is refused before charging; the cheapest tier runs out of names,
+    finishes as «exhausted» and returns the unchecked share of the price."""
+    uid = 4010
+    await me(http, uid)
+    await _set_balance(uid, 300)
+    narrow = {'length_min': 5, 'length_max': 5, 'chars': 'letters', 'category': 'regular', 'starts_with': 'zqx'}
+    r = await http.post('/api/search', json={'mode': 'auto', 'filters': narrow, 'target': 20, 'depth': 1000}, headers={**auth(uid), **key()})
+    assert r.status_code == 422 and r.json()['error']['code'] == 'SEARCH_SPACE_SMALL'
+    d = r.json()['error']['details']
+    assert d['available'] < 1000 and d['depth'] == 500
+    assert (await me(http, uid))['balance'] == 300  # nothing charged
+
+    tiny = {**narrow, 'starts_with': 'zqxw'}  # 26 names at most, the cheapest tier is still allowed
+    job = (await http.post('/api/search', json={'mode': 'auto', 'filters': tiny, 'target': 20, 'depth': 100}, headers={**auth(uid), **key()})).json()
+    assert job['max_checks'] == 100 and (await me(http, uid))['balance'] == 270
+    await checker_env['w']._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:tiny')
+    st = (await http.get(f'/api/search/{job["id"]}', headers=auth(uid))).json()
+    assert st['status'] == 'done' and st['error'] == 'exhausted'
+    assert 0 < st['checked'] <= 26 and st['found'] < 20
+    back = 30 * (100 - st['checked']) // 100
+    if st['found'] == 0:
+        back = max(back, 27)
+    assert (await me(http, uid))['balance'] == 270 + back
+    # running it again never refunds twice
+    await checker_env['w']._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:tiny')
+    assert (await me(http, uid))['balance'] == 270 + back
