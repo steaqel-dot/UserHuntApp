@@ -203,6 +203,8 @@ class Check(Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     checked_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
 
+    __table_args__ = (Index('ix_checks_checked_at', 'checked_at'),)
+
 
 class UsernameState(Base):
     """Last known status per username."""
@@ -216,6 +218,8 @@ class UsernameState(Base):
     error_code: Mapped[str | None] = mapped_column(String(64))
     checked_at: Mapped[datetime] = mapped_column(TS)
 
+    __table_args__ = (Index('ix_usernames_last_check_id', 'last_check_id'),)
+
 
 class SearchResult(Base):
     __tablename__ = 'search_results'
@@ -224,6 +228,8 @@ class SearchResult(Base):
     position: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(32))
     check_id: Mapped[int] = mapped_column(BigInteger, ForeignKey('checks.id', ondelete='CASCADE'))
+
+    __table_args__ = (Index('ix_search_results_check_id', 'check_id'),)
 
 
 class SupportMessage(Base):

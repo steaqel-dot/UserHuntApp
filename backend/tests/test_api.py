@@ -1094,3 +1094,42 @@ async def test_search_space_checked_before_charge_and_unused_refunded(http, chec
     # running it again never refunds twice
     await checker_env['w']._run_search(uuid.UUID(job['id']), await _redis(), 'searchlock:tiny')
     assert (await me(http, uid))['balance'] == 270 + back
+
+
+async def test_check_log_keeps_90_days_and_what_is_still_in_use(http):
+    """Old checks are pruned, but never the last check of a username (its known status) nor the
+    checks behind search results (both cascade from checks)."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.db.models import Check, JobStatus, SearchResult, UsernameState, UStatus
+    from app.workers.checker import prune_checks
+
+    old = datetime.now(UTC) - timedelta(days=91)
+    recent = datetime.now(UTC) - timedelta(days=89)
+    async with sessionmaker()() as db:
+        def chk(name, at):
+            c = Check(username=name, status=UStatus.taken, source='mtproto', checked_at=at)
+            db.add(c)
+            return c
+
+        gone = chk('prunedold', old)
+        superseded = chk('keptstate', old)
+        last = chk('keptstate', old - timedelta(days=1))  # older, but still the name's last known check
+        in_result = chk('keptresult', old)
+        fresh = chk('freshcheck', recent)
+        await db.flush()
+        db.add(UsernameState(username='keptstate', last_status=UStatus.taken, last_check_id=last.id, checked_at=last.checked_at))
+        job = SearchJob(id=uuid.uuid4(), user_id=(await me(http, 4020))['id'], mode='auto', filters={}, seed=1, status=JobStatus.done, target=1, max_checks=100, idempotency_key='prune-test')
+        db.add(job)
+        await db.flush()
+        db.add(SearchResult(job_id=job.id, position=0, username='keptresult', check_id=in_result.id))
+        await db.commit()
+        ids = {'gone': gone.id, 'superseded': superseded.id, 'last': last.id, 'in_result': in_result.id, 'fresh': fresh.id}
+
+    assert await prune_checks(90) >= 2
+    async with sessionmaker()() as db:
+        left = set((await db.execute(select(Check.id).where(Check.id.in_(ids.values())))).scalars())
+        assert left == {ids['last'], ids['in_result'], ids['fresh']}
+        assert await db.get(UsernameState, 'keptstate') is not None
+        assert (await db.execute(select(func.count()).where(SearchResult.job_id == job.id))).scalar_one() == 1
+    assert await prune_checks(0) == 0  # 0 keeps everything

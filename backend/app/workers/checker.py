@@ -24,7 +24,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from arq.worker import Worker, func
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, or_, select, text, update
 from sqlalchemy import func as sa_func
 
 from app.config import get_settings
@@ -61,6 +61,7 @@ class State:
     checker: Checker
     fragment: FragmentClient
     tme: TmeClient
+    next_prune: float = 0.0  # monotonic time of the next check-log cleanup
 
 
 S = State()
@@ -438,9 +439,54 @@ async def monitor_loop():
             await asyncio.sleep(15)
 
 
+# ---------------------------------------------------------------- check-log retention
+PRUNE_BATCH = 5000
+PRUNE_EVERY = 3600  # seconds
+
+# Old rows of the check log, except the ones still in use: the last check of every username
+# (its known status, which search uses to skip taken names) and the checks behind search results
+# (a user's search history). Both point at checks with ON DELETE CASCADE, so deleting those rows
+# would silently delete the status and the results too.
+_PRUNE_SQL = text(
+    '''
+    DELETE FROM checks WHERE id IN (
+        SELECT c.id FROM checks c
+        WHERE c.checked_at < :cutoff
+          AND NOT EXISTS (SELECT 1 FROM usernames u WHERE u.last_check_id = c.id)
+          AND NOT EXISTS (SELECT 1 FROM search_results r WHERE r.check_id = c.id)
+        LIMIT :n
+    )
+    '''
+)
+
+
+async def prune_checks(days: int, max_batches: int = 20) -> int:
+    """Deletes checks older than `days`, in small batches so the table is never locked for long."""
+    if days <= 0:
+        return 0
+    cutoff = _now() - timedelta(days=days)
+    total = 0
+    for _ in range(max_batches):
+        async with sessionmaker()() as db:
+            res = await db.execute(_PRUNE_SQL, {'cutoff': cutoff, 'n': PRUNE_BATCH})
+            await db.commit()
+        total += res.rowcount or 0
+        if (res.rowcount or 0) < PRUNE_BATCH:
+            break
+    return total
+
+
 # ---------------------------------------------------------------- maintenance
 async def maintenance_once():
     s = get_settings()
+    if time.monotonic() >= S.next_prune:
+        S.next_prune = time.monotonic() + PRUNE_EVERY
+        try:
+            n = await prune_checks(s.checks_retention_days)
+            if n:
+                log.info('check log: removed %d checks older than %d days', n, s.checks_retention_days)
+        except Exception:  # noqa: BLE001 — cleanup must never stop the maintenance loop
+            log.exception('check log cleanup failed')
     await S.pool.reload()
     redis = await get_redis()
     live = S.pool.live()
